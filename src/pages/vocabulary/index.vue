@@ -749,22 +749,34 @@ function copyAllError() {
       class="fixed left-0 right-0 z-20 border-b border-gray-200 bg-white/95 shadow-sm backdrop-blur dark:border-gray-700 dark:bg-gray-800/95"
     >
       <div class="mx-auto max-w-screen-2xl px-2.5 py-2 space-y-1.5 sm:px-4">
-        <!-- 第 1 行：章节选择 + 平铺/按组 + 回到顶部 -->
+        <!-- 第 1 行：紧凑章节选择 + 练习模式开关 + 平铺/按组 + 回到顶部 -->
         <div class="flex flex-nowrap items-center gap-1.5 sm:gap-2">
           <select
             v-model="category"
             :aria-label="t.selectChapter"
-            class="min-w-0 flex-1 truncate border border-gray-300 rounded-lg bg-gray-50 px-2 py-1.5 text-sm font-medium text-gray-900 sm:max-w-xs sm:px-2.5 dark:border-gray-600 focus:border-blue-500 dark:bg-gray-700 dark:text-white focus:ring-blue-500"
+            class="min-w-0 flex-1 truncate border border-gray-300 rounded-lg bg-gray-50 px-2 py-1.5 text-xs font-medium text-gray-900 sm:max-w-52 sm:px-2.5 sm:text-sm dark:border-gray-600 focus:border-blue-500 dark:bg-gray-700 dark:text-white focus:ring-blue-500"
           >
             <option v-for="(_, k) in refVocabulary" :key="k" :value="k">
               {{ k }}
             </option>
           </select>
 
+          <!-- 练习模式快捷按钮（与平铺/按组同款选中高亮风格，与下方开关双向同步） -->
+          <button
+            type="button"
+            class="flex-shrink-0 whitespace-nowrap border rounded-lg px-2 py-1.5 text-xs font-medium transition-colors sm:px-2.5"
+            :class="isTrainingModel
+              ? 'border-blue-600 bg-blue-600 text-white'
+              : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600'"
+            @click="isTrainingModel = !isTrainingModel"
+          >
+            {{ t.practiceMode }}
+          </button>
+
           <div class="inline-flex flex-shrink-0 overflow-hidden border border-gray-300 rounded-lg text-xs font-medium dark:border-gray-600">
             <button
               type="button"
-              class="whitespace-nowrap px-2.5 py-1.5 transition-colors"
+              class="whitespace-nowrap px-2 py-1.5 transition-colors sm:px-2.5"
               :class="!isGroupMode ? 'bg-blue-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-100 dark:bg-gray-700 dark:text-gray-200'"
               @click="toggleGroupMode(false)"
             >
@@ -772,7 +784,7 @@ function copyAllError() {
             </button>
             <button
               type="button"
-              class="whitespace-nowrap border-l border-gray-300 px-2.5 py-1.5 transition-colors dark:border-gray-600"
+              class="whitespace-nowrap border-l border-gray-300 px-2 py-1.5 transition-colors sm:px-2.5 dark:border-gray-600"
               :class="isGroupMode ? 'bg-blue-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-100 dark:bg-gray-700 dark:text-gray-200'"
               @click="toggleGroupMode(true)"
             >
@@ -783,7 +795,7 @@ function copyAllError() {
           <button
             type="button"
             :title="t.backToTop"
-            class="flex-shrink-0 whitespace-nowrap border border-gray-300 rounded-lg bg-gray-50 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
+            class="flex-shrink-0 whitespace-nowrap border border-gray-300 rounded-lg bg-gray-50 px-2 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-200 sm:px-2.5 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
             @click="scrollToTop"
           >
             ↑
@@ -851,7 +863,7 @@ function copyAllError() {
     <div :style="{ height: `${toolbarHeight}px` }" />
 
     <div class="border border-gray-200 rounded-lg bg-white p-3 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-6">
-      <!-- 练习与显示开关 -->
+      <!-- 练习与显示开关（保留在此，与顶部快捷按钮保持同步） -->
       <div class="grid grid-cols-2 gap-x-4 gap-y-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
         <label class="inline-flex cursor-pointer items-center">
           <input v-model="isTrainingModel" type="checkbox" class="peer sr-only">
