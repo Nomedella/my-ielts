@@ -5,51 +5,17 @@ import vocabulary from './vocabulary'
 const CHAPTER_KEY = 'vocabulary_chapter'
 
 const isTrainingModel = ref(false)
-const isShowMeaning = ref(true)
+const isShowMeaning = ref(false)
 const isAutoPlayWordAudio = ref(true)
 const isOnlyShowErrors = ref(false)
-const isFinishTraining = ref(false)
 const isShowSource = ref(false)
 
 const trainingStats = ref('')
-const keyword = ref('')
 const chapters = Object.keys(vocabulary)
 const category = ref(localStorage.getItem(CHAPTER_KEY) || chapters[0])
 
 const loaded = ref(false)
 const refVocabulary = reactive(vocabulary)
-const wordList = computed(() => {
-  const result = structuredClone(vocabulary) // deep clone
-  // const keywordValue = keyword.value.trim().toLowerCase()
-  const categoryValue = category.value
-
-  if (categoryValue !== '') {
-    // for (const key in result) {
-    //   if (key !== categoryValue)
-    //     delete result[key]
-    // }
-    return { [categoryValue]: result[categoryValue] }
-  }
-
-  /* if (keywordValue !== '') {
-    for (const key in result) {
-      const category = result[key]
-      const words = []
-      category.words.forEach((group) => {
-        words.push(group.filter((item) => {
-          return item.word.toLowerCase().includes(keywordValue)
-        }))
-      })
-      category.words = words
-    }
-  } */
-  return {}
-})
-
-watch(category, (newVal, oldVal) => {
-  // console.log(newVal, oldVal)
-  localStorage.setItem(CHAPTER_KEY, newVal)
-})
 
 function calcStats() {
   let error = 0
@@ -57,7 +23,6 @@ function calcStats() {
   let correct = 0
   if (isTrainingModel.value) {
     const cur = refVocabulary[category.value]
-    // 遍历所有单词的属性
     for (const group of cur.words) {
       for (const item of group) {
         if (item.spellValue) {
@@ -66,37 +31,43 @@ function calcStats() {
           else
             correct++
         }
-        else { missing++ }
+        else {
+          missing++
+        }
       }
     }
   }
   return `${missing} 个未完成，${correct} 个正确，${error} 个错误`
 }
 
-onMounted(() => {
-  loaded.value = true
+watch(category, (newVal) => {
+  localStorage.setItem(CHAPTER_KEY, newVal)
+  trainingStats.value = calcStats()
+})
 
-  // 只能同时播放一个音频
-  const audioTags = document.getElementsByTagName('audio')
-  for (const audio of audioTags) {
-    audio.onplay = () => {
-      for (const _audio of audioTags) {
-        _audio.blur()
-        if (audio !== _audio)
-          _audio.pause()
-      }
+watch(isTrainingModel, () => {
+  trainingStats.value = calcStats()
+})
+
+watch(isShowSource, (val) => {
+  for (const key in refVocabulary) {
+    for (const group of refVocabulary[key].words) {
+      for (const item of group)
+        item.showSource = val
     }
   }
 })
 
-onUpdated(() => {
-  // 音频再切换 SRC 之后需要调用一下 load() 不然看不到效果
-  for (const el of document.getElementsByTagName('audio'))
-    el.load()
+watch(isShowMeaning, (val) => {
+  for (const key in refVocabulary) {
+    for (const group of refVocabulary[key].words) {
+      for (const item of group)
+        item.showMeaning = val
+    }
+  }
 })
 
-document.addEventListener('keydown', (ev) => {
-  // 激活的那个音频可以通过方向键进行快进/退
+function handleKeydown(ev) {
   if (['ArrowLeft', 'ArrowRight', ' '].includes(ev.key)) {
     ev.preventDefault()
     const audioTags = document.getElementsByTagName('audio')
@@ -109,7 +80,6 @@ document.addEventListener('keydown', (ev) => {
       if (keyMap[ev.key]) {
         const step = keyMap[ev.key]
         audioTag.currentTime = audioTag.currentTime + step
-        // console.log(step, audioT ag.currentTime)
       }
       if (ev.key === ' ') {
         if (audioTag.paused)
@@ -119,17 +89,79 @@ document.addEventListener('keydown', (ev) => {
       }
     }
   }
+}
+
+onMounted(() => {
+  loaded.value = true
+  document.addEventListener('keydown', handleKeydown)
+
+  const audioTags = document.getElementsByTagName('audio')
+  for (const audioEl of audioTags) {
+    audioEl.onplay = () => {
+      for (const _audio of audioTags) {
+        _audio.blur()
+        if (audioEl !== _audio)
+          _audio.pause()
+      }
+    }
+  }
+})
+
+onUnmounted(() => {
+  document.removeEventListener('keydown', handleKeydown)
+  stopAllAudio()
+})
+
+onUpdated(() => {
+  for (const el of document.getElementsByTagName('audio'))
+    el.load()
 })
 
 let audio = null
-function play(audioPath) {
+
+function stopAllAudio() {
   if (audio) {
     audio.pause()
     audio.currentTime = 0
+    audio = null
   }
-  audio = document.createElement('audio')
-  audio.src = audioPath
-  audio.play()
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window)
+    window.speechSynthesis.cancel()
+}
+
+function speakWordFallback(word) {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window))
+    return
+  window.speechSynthesis.cancel()
+  const utterance = new SpeechSynthesisUtterance(word)
+  utterance.lang = 'en-GB'
+  utterance.rate = 0.95
+  window.speechSynthesis.speak(utterance)
+}
+
+function playWord(word) {
+  if (!word)
+    return
+  stopAllAudio()
+  const currentAudio = document.createElement('audio')
+  currentAudio.src = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(word)}&type=1`
+  currentAudio.onerror = () => {
+    if (audio === currentAudio)
+      speakWordFallback(word)
+  }
+  audio = currentAudio
+  currentAudio.play().catch((err) => {
+    if (audio === currentAudio && err?.name !== 'AbortError')
+      speakWordFallback(word)
+  })
+}
+
+function playSentence(audioPath) {
+  stopAllAudio()
+  const currentAudio = document.createElement('audio')
+  currentAudio.src = audioPath
+  audio = currentAudio
+  currentAudio.play().catch(() => {})
 }
 
 function copyText(item) {
@@ -137,24 +169,8 @@ function copyText(item) {
   navigator.clipboard.writeText(text)
 }
 
-function onInputKeydown(e) {
-  e.stopPropagation()
-  const { key, target } = e
-  // console.log(key, target.id)
-  if (key === 'Enter') {
-    // 切换到下一个 input
-    document.getElementById((Number(target.id) + 1).toString())?.focus()
-  }
-}
-
-function onInputFocusIn(e, audioPath) {
-  if (isAutoPlayWordAudio.value)
-    play(audioPath)
-}
-
-function onInputFocusOut(e, item) {
-  const { target } = e
-  const spellValue = target.value.toLowerCase().trim()
+function judgeItem(item) {
+  const spellValue = (item.inputValue || '').toLowerCase().trim()
   if (spellValue.length < 1) {
     item.spellValue = ''
     item.spellError = false
@@ -166,19 +182,49 @@ function onInputFocusOut(e, item) {
   trainingStats.value = calcStats()
 }
 
+function onInputKeydown(e, item) {
+  e.stopPropagation()
+  if (e.key === 'Enter') {
+    e.preventDefault()
+    judgeItem(item)
+    const inputs = Array.from(document.querySelectorAll('input[data-vocab-input]'))
+      .filter(el => el.offsetParent !== null)
+    const idx = inputs.indexOf(e.target)
+    if (idx !== -1 && idx + 1 < inputs.length)
+      inputs[idx + 1].focus()
+  }
+}
+
+function onInputFocusIn(word) {
+  if (isAutoPlayWordAudio.value)
+    playWord(word)
+}
+
 function getInputStyleClass(item) {
   const cls = {
-    error: 'ml-4 bg-red-50 border border-red-500 text-red-900 placeholder-red-700 text-sm rounded-lg focus:ring-red-500 dark:bg-gray-700 focus:border-red-500 inline-block p-2.5 dark:text-red-500 dark:placeholder-red-500 dark:border-red-500',
-    normal: 'ml-4 inline-block border border-gray-300 rounded-lg bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 focus:border-blue-500 dark:bg-gray-700 dark:text-white focus:ring-blue-500 dark:focus:border-blue-500 dark:focus:ring-blue-500 dark:placeholder-gray-400',
-    success: 'ml-4 bg-green-50 border border-green-500 text-green-900 dark:text-green-400 placeholder-green-700 dark:placeholder-green-500 text-sm rounded-lg focus:ring-green-500 focus:border-green-500 inline-block p-2.5 dark:bg-gray-700 dark:border-green-500',
+    error: 'ml-3 bg-red-50 border border-red-500 text-red-900 placeholder-red-700 text-sm rounded-lg focus:ring-red-500 dark:bg-gray-700 focus:border-red-500 inline-block p-2.5 dark:text-red-500 dark:placeholder-red-500 dark:border-red-500',
+    normal: 'ml-3 inline-block border border-gray-300 rounded-lg bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 focus:border-blue-500 dark:bg-gray-700 dark:text-white focus:ring-blue-500 dark:focus:border-blue-500 dark:focus:ring-blue-500 dark:placeholder-gray-400',
+    success: 'ml-3 bg-green-50 border border-green-500 text-green-900 dark:text-green-400 placeholder-green-700 dark:placeholder-green-500 text-sm rounded-lg focus:ring-green-500 focus:border-green-500 inline-block p-2.5 dark:bg-gray-700 dark:border-green-500',
   }
-  if (isFinishTraining.value) {
+  if (item.spellValue) {
     if (item.spellError)
       return cls.error
-    if (item.spellValue.length > 0 && !item.spellError)
-      return cls.success
+    return cls.success
   }
   return cls.normal
+}
+
+function resetTraining() {
+  const cur = refVocabulary[category.value]
+  for (const group of cur.words) {
+    for (const item of group) {
+      item.inputValue = ''
+      item.spellValue = ''
+      item.spellError = false
+    }
+  }
+  isOnlyShowErrors.value = false
+  trainingStats.value = calcStats()
 }
 
 function copyAllError() {
@@ -206,31 +252,15 @@ function copyAllError() {
           <span class="text-base font-normal text-gray-500 dark:text-gray-400">涵盖雅思必备核心词，逻辑词群记忆法</span>
         </div>
         <div class="items-center sm:flex">
-          <div class="flex items-center">
+          <div class="flex flex-wrap items-center gap-y-2">
             <select
               v-model="category"
               class="block w-full flex-1 border border-gray-300 rounded-lg bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 focus:border-blue-500 dark:bg-gray-700 dark:text-white focus:ring-blue-500 dark:focus:border-blue-500 dark:focus:ring-blue-500 dark:placeholder-gray-400"
             >
-              <!-- <option value="">
-                全部章节
-              </option> -->
               <option v-for="(_, k) in refVocabulary" :key="k" :value="k">
                 {{ k }}
               </option>
             </select>
-            <!-- <input type="text" name="email" class="ml-3 block w-full border border-gray-300 rounded-lg bg-gray-50 p-2.5 text-gray-900 dark:border-gray-600 focus:border-primary-500 dark:bg-gray-700 sm:text-sm dark:text-white focus:ring-primary-500 dark:focus:border-primary-500 dark:focus:ring-primary-500 dark:placeholder-gray-400" placeholder="关键词"> -->
-            <!-- <div class="relative ml-2 flex-1">
-              <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-                <svg class="h-4 w-4 text-gray-500 dark:text-gray-400" aria-hidden="true"
-                  xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20">
-                  <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="m19 19-4-4m0-7A7 7 0 1 1 1 8a7 7 0 0 1 14 0Z" />
-                </svg>
-              </div>
-              <input v-model="keyword" type="search"
-                class="block w-full border border-gray-300 rounded-lg bg-gray-50 p-2.5 pl-10 text-sm text-gray-900 dark:border-gray-600 focus:border-blue-500 dark:bg-gray-700 dark:text-white focus:ring-blue-500 dark:focus:border-blue-500 dark:focus:ring-blue-500 dark:placeholder-gray-400"
-                placeholder="Search">
-            </div> -->
             <label class="ml-2 inline-flex cursor-pointer items-center">
               <input v-model="isTrainingModel" type="checkbox" class="peer sr-only">
               <div
@@ -243,21 +273,21 @@ function copyAllError() {
               <div
                 class="peer relative h-6 w-11 rounded-full bg-gray-200 after:absolute after:start-[2px] after:top-[2px] after:h-5 after:w-5 after:border after:border-gray-300 dark:border-gray-600 after:rounded-full after:bg-white dark:bg-gray-700 peer-checked:bg-blue-600 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white dark:peer-focus:ring-blue-800 rtl:peer-checked:after:-translate-x-full"
               />
-              <span class="ms-3 text-sm font-medium text-gray-900 dark:text-gray-300">释义</span>
+              <span class="ms-3 text-sm font-medium text-gray-900 dark:text-gray-300">全部释义</span>
             </label>
             <label v-if="isTrainingModel" class="ml-2 inline-flex cursor-pointer items-center">
               <input v-model="isShowSource" type="checkbox" class="peer sr-only">
               <div
                 class="peer relative h-6 w-11 rounded-full bg-gray-200 after:absolute after:start-[2px] after:top-[2px] after:h-5 after:w-5 after:border after:border-gray-300 dark:border-gray-600 after:rounded-full after:bg-white dark:bg-gray-700 peer-checked:bg-blue-600 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white dark:peer-focus:ring-blue-800 rtl:peer-checked:after:-translate-x-full"
               />
-              <span class="ms-3 text-sm font-medium text-gray-900 dark:text-gray-300">原词</span>
+              <span class="ms-3 text-sm font-medium text-gray-900 dark:text-gray-300">全部原词</span>
             </label>
             <label v-if="isTrainingModel" class="ml-2 inline-flex cursor-pointer items-center">
               <input v-model="isAutoPlayWordAudio" type="checkbox" class="peer sr-only">
               <div
                 class="peer relative h-6 w-11 rounded-full bg-gray-200 after:absolute after:start-[2px] after:top-[2px] after:h-5 after:w-5 after:border after:border-gray-300 dark:border-gray-600 after:rounded-full after:bg-white dark:bg-gray-700 peer-checked:bg-blue-600 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white dark:peer-focus:ring-blue-800 rtl:peer-checked:after:-translate-x-full"
               />
-              <span class="ms-3 text-sm font-medium text-gray-900 dark:text-gray-300">自动播放</span>
+              <span class="ms-3 text-sm font-medium text-gray-900 dark:text-gray-300">自动播词</span>
             </label>
           </div>
         </div>
@@ -273,8 +303,8 @@ function copyAllError() {
                     <th class="p-4 text-left text-xs font-medium tracking-wider text-gray-500 dark:text-white">
                       #
                     </th>
-                    <th class="p-4 text-xs font-medium tracking-wider text-gray-500 dark:text-white">
-                      <br>
+                    <th class="p-4 text-left text-xs font-medium tracking-wider text-gray-500 dark:text-white">
+                      音频 / 拼写
                     </th>
                     <th class="p-4 text-left text-xs font-medium tracking-wider text-gray-500 dark:text-white">
                       词
@@ -315,55 +345,116 @@ function copyAllError() {
                   <template v-for="(wordGroup, i) of refVocabulary[category].words" :key="wordGroup.label">
                     <tr
                       v-for="item of wordGroup"
-                      v-show="(isTrainingModel && (isOnlyShowErrors ? item.spellError : true)) || !isTrainingModel" :id="`tr_${item.id}`"
+                      v-show="(isTrainingModel && (isOnlyShowErrors ? item.spellError : true)) || !isTrainingModel"
+                      :id="`tr_${item.id}`"
                       :key="item.id"
-                      :class="{ 'bg-gray-50 dark:bg-gray-700': item.id % 2 === 0, [`group-color-${i % 15}`]: true }" class="text-sm text-gray-900 dark:text-white"
+                      :class="{ 'bg-gray-50 dark:bg-gray-700': item.id % 2 === 0, [`group-color-${i % 15}`]: true }"
+                      class="text-sm text-gray-900 dark:text-white"
                     >
                       <td class="p-4">
                         {{ item.id }}
                       </td>
-                      <td>
-                        <i
-                          class="i-ph-speaker-simple-high-bold inline-block cursor-pointer"
-                          @click="play(`vocabulary/audio/${category}/${item.word[0]}.mp3`)"
-                        />
-
-                        <template v-if="isTrainingModel">
+                      <td class="px-2 py-3 whitespace-nowrap">
+                        <div class="flex items-center">
                           <i
-                            :class="`${item.showSource ? 'i-ph-eye-slash-bold' : 'i-ph-eye-bold'} inline-block cursor-pointer ml-4`"
-                            title="显示原词" @click="item.showSource = !item.showSource"
+                            class="i-ph-speaker-simple-high-bold inline-block cursor-pointer text-base hover:text-blue-600"
+                            title="播放单词发音"
+                            @click="playWord(item.word[0])"
                           />
-                          <input
-                            :id="item.id" autocomplete="off" :class="getInputStyleClass(item)"
-                            type="text"
-                            @focusout="onInputFocusOut($event, item)" 
-                            @focusin="onInputFocusIn($event, `vocabulary/audio/${category}/${item.word[0]}.mp3`)" 
-                            @keydown="onInputKeydown"
+                          <button
+                            type="button"
+                            tabindex="-1"
+                            title="播放原书例句音频"
+                            class="ml-2 inline-flex items-center rounded border border-gray-300 bg-gray-50 px-2 py-0.5 text-xs text-gray-700 hover:bg-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
+                            @click="playSentence(`vocabulary/audio/${category}/${item.word[0]}.mp3`)"
                           >
-                        </template>
+                            ▶ 例句
+                          </button>
+
+                          <template v-if="isTrainingModel">
+                            <i
+                              :class="`${item.showSource ? 'i-ph-eye-slash-bold' : 'i-ph-eye-bold'} inline-block cursor-pointer ml-3`"
+                              :title="item.showSource ? '隐藏原词' : '显示原词'"
+                              @click="item.showSource = !item.showSource"
+                            />
+                            <input
+                              :id="item.id"
+                              v-model="item.inputValue"
+                              data-vocab-input
+                              autocomplete="off"
+                              :class="getInputStyleClass(item)"
+                              type="text"
+                              @focusout="judgeItem(item)"
+                              @focusin="onInputFocusIn(item.word[0])"
+                              @keydown="onInputKeydown($event, item)"
+                            >
+                            <span
+                              v-if="item.spellValue"
+                              class="ml-2 inline-block w-4 font-bold"
+                              :class="item.spellError ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'"
+                            >
+                              {{ item.spellError ? '✗' : '✓' }}
+                            </span>
+                          </template>
+                        </div>
                       </td>
                       <td class="group relative whitespace-nowrap p-4">
-                        <div v-if="!isTrainingModel || item.showSource || (isTrainingModel && isOnlyShowErrors && item.spellError) || isShowSource">
-                          <p v-for="w in item.word" :key="w">
-                            <a
-                              class="hover:underline" :title="`在剑桥词典中查询 ${w}`" target="_blank"
-                              :href="`https://dictionary.cambridge.org/dictionary/english-chinese-simplified/${w}`"
-                            >{{ w }}</a>
-                          </p>
-
-                          <div
-                            class="absolute right-0 top-0 hidden h-100% items-center group-hover:flex"
-                            @click="copyText(item)"
-                          >
-                            <i class="i-ph-copy block cursor-pointer px-4" />
+                        <template v-if="!isTrainingModel || item.showSource">
+                          <div>
+                            <p v-for="w in item.word" :key="w">
+                              <a
+                                class="hover:underline"
+                                :title="`在剑桥词典中查询 ${w}`"
+                                target="_blank"
+                                :href="`https://dictionary.cambridge.org/dictionary/english-chinese-simplified/${w}`"
+                              >{{ w }}</a>
+                            </p>
+                            <div
+                              class="absolute right-0 top-0 hidden h-100% items-center group-hover:flex"
+                              @click="copyText(item)"
+                            >
+                              <i class="i-ph-copy block cursor-pointer px-4" title="复制单词" />
+                            </div>
                           </div>
-                        </div>
+                        </template>
+                        <button
+                          v-else
+                          type="button"
+                          tabindex="-1"
+                          class="inline-flex items-center gap-1 rounded bg-gray-100 px-2.5 py-1 text-xs text-gray-500 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
+                          @click="item.showSource = true"
+                        >
+                          <i class="i-ph-eye-bold inline-block" />
+                          点击显示
+                        </button>
                       </td>
                       <td style="font-style: italic; font-family: times;">
                         {{ item.pos }}
                       </td>
                       <td class="p-4">
-                        {{ isShowMeaning ? item.meaning : '' }}
+                        <template v-if="!isTrainingModel">
+                          {{ item.meaning }}
+                        </template>
+                        <template v-else>
+                          <div
+                            v-if="item.showMeaning"
+                            class="cursor-pointer hover:opacity-75"
+                            title="点击隐藏释义"
+                            @click="item.showMeaning = false"
+                          >
+                            {{ item.meaning }}
+                          </div>
+                          <button
+                            v-else
+                            type="button"
+                            tabindex="-1"
+                            class="inline-flex items-center gap-1 rounded bg-gray-100 px-2.5 py-1 text-xs text-gray-500 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
+                            @click="item.showMeaning = true"
+                          >
+                            <i class="i-ph-eye-bold inline-block" />
+                            点击显示
+                          </button>
+                        </template>
                       </td>
                       <td class="p-4">
                         {{ isTrainingModel ? '' : item.example }}
@@ -389,10 +480,10 @@ function copyAllError() {
         <div v-if="isTrainingModel" class="flex-shrink-0">
           <button
             type="button"
-            class="rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-medium text-white dark:bg-blue-600 hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
-            @click="isFinishTraining = true"
+            class="rounded-lg bg-gray-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-gray-700 focus:outline-none focus:ring-4 focus:ring-gray-300 dark:bg-gray-600 dark:hover:bg-gray-700 dark:focus:ring-gray-800"
+            @click="resetTraining"
           >
-            完成练习
+            重置本页
           </button>
           <button
             type="button"
