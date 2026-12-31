@@ -273,7 +273,7 @@ function copyAllError() {
               <div
                 class="peer relative h-6 w-11 rounded-full bg-gray-200 after:absolute after:start-[2px] after:top-[2px] after:h-5 after:w-5 after:border after:border-gray-300 dark:border-gray-600 after:rounded-full after:bg-white dark:bg-gray-700 peer-checked:bg-blue-600 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white dark:peer-focus:ring-blue-800 rtl:peer-checked:after:-translate-x-full"
               />
-              <span class="ms-3 text-sm font-medium text-gray-900 dark:text-gray-300">全部释义</span>
+              <span class="ms-3 text-sm font-medium text-gray-900 dark:text-gray-300">全部词义</span>
             </label>
             <label v-if="isTrainingModel" class="ml-2 inline-flex cursor-pointer items-center">
               <input v-model="isShowSource" type="checkbox" class="peer sr-only">
@@ -307,7 +307,7 @@ function copyAllError() {
                       音频 / 拼写
                     </th>
                     <th class="p-4 text-left text-xs font-medium tracking-wider text-gray-500 dark:text-white">
-                      词
+                      原词
                     </th>
                     <th class="w-0 text-left text-xs font-medium text-gray-500 dark:text-white">
                       词性
@@ -439,7 +439,7 @@ function copyAllError() {
                           <div
                             v-if="item.showMeaning"
                             class="cursor-pointer hover:opacity-75"
-                            title="点击隐藏释义"
+                            title="点击隐藏词义"
                             @click="item.showMeaning = false"
                           >
                             {{ item.meaning }}
