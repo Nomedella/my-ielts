@@ -11,19 +11,9 @@ const menus = reactive([
     link: '/vocabulary',
   },
   {
-    label: '语法',
-    icon: 'i-carbon-load-balancer-vpc',
-    link: '/grammar',
-  },
-  {
     label: '听力',
     icon: 'i-carbon-headphones',
     link: '/listening',
-  },
-  {
-    label: '口语',
-    icon: 'i-carbon-microphone',
-    link: '/speaking',
   },
   {
     label: '阅读',
@@ -35,6 +25,11 @@ const menus = reactive([
     icon: 'i-carbon-edit',
     link: '/writing',
   },
+  {
+    label: '单词练习',
+    icon: 'i-carbon-keyboard',
+    link: '/vocabulary/typing',
+  },
 ])
 const showMobileMenu = ref(false)
 </script>
@@ -44,12 +39,11 @@ const showMobileMenu = ref(false)
     <nav class="fixed z-30 w-full border-b border-gray-200 bg-white px-4 py-3 dark:border-gray-700 dark:bg-gray-800">
       <div class="mx-auto max-w-screen-2xl flex items-center justify-between">
         <div class="flex items-center justify-start">
-          <a href="/" class="mr-14 flex">
+          <router-link to="/" class="mr-14 flex">
             <span class="hidden self-center whitespace-nowrap text-2xl font-semibold sm:flex dark:text-white">My
               <span class="ml-1 text-red-600"> IELTS™</span>
             </span>
-
-          </a>
+          </router-link>
           <!-- Desktop menu -->
           <div class="hidden w-full items-center justify-between lg:order-1 lg:w-auto lg:flex">
             <ul class="mt-4 flex flex-col items-center justify-items-center text-center align-middle text-sm font-medium lg:mt-0 lg:flex-row space-x-6 xl:space-x-8">
