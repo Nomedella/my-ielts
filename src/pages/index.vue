@@ -55,7 +55,7 @@ const menus = reactive([
             我的 IELTS 备考中心
           </h2>
           <p class="text-xs text-gray-500 sm:text-lg dark:text-gray-400">
-            Hello, This is Frank. 这里包含我备考准备的一切，从词汇开始...
+            Hello, This is zhaozk. 这里包含我备考准备的一切，从词汇开始...
           </p>
         </div>
 
