@@ -21,6 +21,9 @@ const t = computed(() => (lang.value === 'en'
       selectGroup: 'Select group',
       groupShort: 'Group',
       chapterShort: 'Chapter',
+      chapterErrorsShort: 'Errors',
+      groupErrorsShort: 'Grp Err',
+      toggleErrorsTitle: 'Toggle errors only',
       practiceMode: 'Practice',
       allMeanings: 'All Meanings',
       allWords: 'All Words',
@@ -73,6 +76,9 @@ const t = computed(() => (lang.value === 'en'
       selectGroup: '选择分组',
       groupShort: '本组',
       chapterShort: '本章',
+      chapterErrorsShort: '错词',
+      groupErrorsShort: '组错',
+      toggleErrorsTitle: '点击切换仅看错词',
       practiceMode: '练习模式',
       allMeanings: '全部词义',
       allWords: '全部原词',
@@ -418,6 +424,15 @@ const trainingProgress = computed(() => {
   }
 })
 
+// 进度行右侧的答对数与错词数跟随当前视图（平铺看本章，按组看本组）
+const activeCorrectCount = computed(() => (
+  isGroupMode.value ? trainingProgress.value.groupCorrect : trainingProgress.value.chapterCorrect
+))
+
+const activeErrorCount = computed(() => (
+  isGroupMode.value ? trainingProgress.value.groupError : trainingProgress.value.chapterError
+))
+
 const hasVisibleWords = computed(() => {
   if (!isTrainingModel.value || !isOnlyShowErrors.value)
     return true
@@ -447,6 +462,16 @@ function scrollToListTop() {
   else {
     const targetTop = listTopRef.value.getBoundingClientRect().top + window.scrollY - offset
     window.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' })
+  }
+}
+
+function toggleOnlyShowErrors() {
+  isOnlyShowErrors.value = !isOnlyShowErrors.value
+  if (isOnlyShowErrors.value) {
+    nextTick(() => {
+      measureLayout()
+      scrollToListTop()
+    })
   }
 }
 
@@ -835,10 +860,10 @@ function copyAllError() {
           </button>
         </div>
 
-        <!-- 第 3 行：练习进度（独立一行，永远清晰可见） -->
+        <!-- 第 3 行：练习进度 + 融合错词数的“仅看错词”快捷开关 -->
         <div
           v-if="isTrainingModel"
-          class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-gray-100 pt-1.5 text-xs dark:border-gray-700"
+          class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-gray-100 pt-1.5 text-xs dark:border-gray-700"
         >
           <div class="flex flex-wrap items-center gap-1.5">
             <span
@@ -851,9 +876,24 @@ function copyAllError() {
               {{ t.chapterShort }} {{ trainingProgress.chapterDone }}/{{ trainingProgress.chapterTotal }}
             </span>
           </div>
+
           <div class="flex items-center gap-2 font-medium">
-            <span class="text-green-600 dark:text-green-400">✓ {{ trainingProgress.chapterCorrect }}</span>
-            <span class="text-red-600 dark:text-red-400">✗ {{ trainingProgress.chapterError }}</span>
+            <span class="text-green-600 dark:text-green-400">✓ {{ activeCorrectCount }}</span>
+            <button
+              type="button"
+              :title="t.toggleErrorsTitle"
+              :aria-pressed="isOnlyShowErrors"
+              class="inline-flex items-center gap-1 whitespace-nowrap border rounded-full px-2 py-0.5 text-xs font-semibold transition-colors"
+              :class="isOnlyShowErrors
+                ? 'border-red-600 bg-red-600 text-white shadow-sm'
+                : activeErrorCount > 0
+                  ? 'border-red-200 bg-red-50 text-red-600 hover:bg-red-100 dark:border-red-800/70 dark:bg-red-950/40 dark:text-red-400 dark:hover:bg-red-900/50'
+                  : 'border-gray-200 bg-gray-50 text-gray-500 hover:bg-gray-100 dark:border-gray-600 dark:bg-gray-700/70 dark:text-gray-400 dark:hover:bg-gray-600'"
+              @click="toggleOnlyShowErrors"
+            >
+              <span>✗</span>
+              <span>{{ isGroupMode ? t.groupErrorsShort : t.chapterErrorsShort }} {{ activeErrorCount }}</span>
+            </button>
           </div>
         </div>
       </div>
@@ -1457,7 +1497,7 @@ function copyAllError() {
           <button
             type="button"
             class="rounded-lg bg-blue-700 px-3 py-2.5 text-xs font-medium text-white sm:px-4 sm:text-sm dark:bg-blue-600 hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
-            @click="isOnlyShowErrors = !isOnlyShowErrors"
+            @click="toggleOnlyShowErrors"
           >
             {{ isOnlyShowErrors ? t.showAll : t.errorsOnly }}
           </button>
