@@ -1,5 +1,38 @@
 <script setup>
+import { useLang } from '../../composables/lang'
 import sentences from './100sentences'
+
+const { isEn } = useLang()
+
+const t = computed(() => (isEn.value
+  ? {
+      tab100: '100 Sentence Drills',
+      tabTask2: '[WIP] Task 2 Essay',
+      tabTask1: '[WIP] Task 1 Report',
+      title: '100 Sentence Translation Drills',
+      subtitle: 'Aim to write error-free sentences',
+      hideAnswerSwitch: 'Hide Answers (Self-Test)',
+      bookRef: 'Book Reference',
+      gptRef: 'ChatGPT Reference',
+      remarkLabel: 'Notes',
+      collapseBtn: 'Hide Answers',
+      collapseShort: 'Hide',
+      revealBtn: 'Show Reference Translations',
+    }
+  : {
+      tab100: '100 句翻译练习',
+      tabTask2: '[WIP] 雅思大作文',
+      tabTask1: '[WIP] 雅思小作文',
+      title: '100 句翻译练习',
+      subtitle: '能够写出 error-free 的句子',
+      hideAnswerSwitch: '隐藏译文（自测）',
+      bookRef: '书本参考',
+      gptRef: 'ChatGPT 参考',
+      remarkLabel: '备注',
+      collapseBtn: '收起译文',
+      collapseShort: '收起',
+      revealBtn: '点击查看参考译文',
+    }))
 
 const isHideAnswer = ref(false)
 const revealedMap = reactive({})
@@ -21,7 +54,7 @@ function toggleItem(no) {
 <template>
   <div class="px-2 pt-4 sm:px-4 sm:pt-6 2xl:px-0">
     <div class="mb-4 border border-gray-200 rounded-lg bg-white p-3 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-6">
-      <!-- 顶部子栏目导航（修复子路径 404 问题） -->
+      <!-- 顶部子栏目导航 -->
       <ul class="mb-5 grid grid-cols-1 overflow-hidden border border-gray-200 rounded-lg text-center text-sm font-medium text-gray-500 divide-y divide-gray-200 sm:grid-cols-3 sm:divide-x sm:divide-y-0 dark:border-gray-700 dark:text-gray-400 dark:divide-gray-700">
         <li>
           <router-link
@@ -29,17 +62,17 @@ function toggleItem(no) {
             class="block w-full bg-gray-100 p-3 font-semibold text-gray-900 sm:p-4 dark:bg-gray-700 dark:text-white"
             aria-current="page"
           >
-            100 句翻译练习
+            {{ t.tab100 }}
           </router-link>
         </li>
         <li>
           <span class="block w-full cursor-not-allowed bg-white p-3 text-gray-400 sm:p-4 dark:bg-gray-800 dark:text-gray-500">
-            [WIP] 雅思大作文
+            {{ t.tabTask2 }}
           </span>
         </li>
         <li>
           <span class="block w-full cursor-not-allowed bg-white p-3 text-gray-400 sm:p-4 dark:bg-gray-800 dark:text-gray-500">
-            [WIP] 雅思小作文
+            {{ t.tabTask1 }}
           </span>
         </li>
       </ul>
@@ -48,18 +81,18 @@ function toggleItem(no) {
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h3 class="mb-1 text-xl font-bold text-gray-900 dark:text-white">
-            100 句翻译练习
+            {{ t.title }}
           </h3>
-          <span class="text-sm font-normal text-gray-500 sm:text-base dark:text-gray-400">能够写出 error-free 的句子</span>
+          <span class="text-sm font-normal text-gray-500 sm:text-base dark:text-gray-400">{{ t.subtitle }}</span>
         </div>
         <label class="inline-flex cursor-pointer items-center">
           <input v-model="isHideAnswer" type="checkbox" class="peer sr-only">
           <div class="peer relative h-6 w-11 flex-shrink-0 rounded-full bg-gray-200 after:absolute after:start-[2px] after:top-[2px] after:h-5 after:w-5 after:border after:border-gray-300 dark:border-gray-600 after:rounded-full after:bg-white dark:bg-gray-700 peer-checked:bg-blue-600 after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white" />
-          <span class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">隐藏译文（自测）</span>
+          <span class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">{{ t.hideAnswerSwitch }}</span>
         </label>
       </div>
 
-      <!-- 手机端卡片列表 (< 768px) -->
+      <!-- 手机端卡片列表 -->
       <div class="mt-5 block space-y-3 md:hidden">
         <template v-for="(item, idx) of sentences" :key="`m_${item.no ?? `title_${idx}`}`">
           <div
@@ -89,7 +122,7 @@ function toggleItem(no) {
                   <div class="rounded-md bg-gray-50 p-2.5 text-sm leading-relaxed text-gray-800 dark:bg-gray-700/60 dark:text-gray-100">
                     <div class="mb-1 flex items-center gap-1.5 text-xs font-semibold text-gray-500 dark:text-gray-300">
                       <i class="i-carbon-book inline-block" />
-                      书本参考
+                      {{ t.bookRef }}
                     </div>
                     <div>{{ item.translationFromBook }}</div>
                   </div>
@@ -97,7 +130,7 @@ function toggleItem(no) {
                   <div class="rounded-md bg-gray-50 p-2.5 text-sm leading-relaxed text-gray-800 dark:bg-gray-700/60 dark:text-gray-100">
                     <div class="mb-1 flex items-center gap-1.5 text-xs font-semibold text-gray-500 dark:text-gray-300">
                       <i class="i-simple-icons-openai inline-block" />
-                      ChatGPT 参考
+                      {{ t.gptRef }}
                     </div>
                     <div>{{ item.chatgpt }}</div>
                   </div>
@@ -107,7 +140,7 @@ function toggleItem(no) {
                     class="whitespace-pre-line rounded-md bg-amber-50/70 p-2.5 text-xs leading-relaxed text-gray-700 dark:bg-amber-900/20 dark:text-gray-300"
                   >
                     <div class="mb-1 font-semibold text-amber-700 dark:text-amber-300">
-                      备注
+                      {{ t.remarkLabel }}
                     </div>
                     {{ item.remark }}
                   </div>
@@ -120,7 +153,7 @@ function toggleItem(no) {
                   @click="toggleItem(item.no)"
                 >
                   <i class="i-ph-eye-slash-bold inline-block" />
-                  收起译文
+                  {{ t.collapseBtn }}
                 </button>
               </template>
 
@@ -131,14 +164,14 @@ function toggleItem(no) {
                 @click="toggleItem(item.no)"
               >
                 <i class="i-ph-eye-bold inline-block" />
-                点击查看参考译文
+                {{ t.revealBtn }}
               </button>
             </div>
           </div>
         </template>
       </div>
 
-      <!-- 电脑端表格 (>= 768px) -->
+      <!-- 电脑端表格 -->
       <div class="mt-6 hidden flex-col md:flex">
         <div class="overflow-x-auto rounded-lg">
           <div class="inline-block min-w-full align-middle">
@@ -163,7 +196,7 @@ function toggleItem(no) {
                         </td>
                         <td class="border-b border-gray-200 p-4 dark:border-gray-700">
                           <div v-if="isItemVisible(item.no)" class="flex items-start">
-                            <div class="mr-3 mt-1 flex-shrink-0" title="来自书上标准答案">
+                            <div class="mr-3 mt-1 flex-shrink-0" :title="t.bookRef">
                               <i class="i-carbon-book block" />
                             </div>
                             <div>{{ item.translationFromBook }}</div>
@@ -175,7 +208,7 @@ function toggleItem(no) {
                             @click="toggleItem(item.no)"
                           >
                             <i class="i-ph-eye-bold inline-block" />
-                            点击查看参考译文
+                            {{ t.revealBtn }}
                           </button>
                         </td>
                         <td class="w-30% whitespace-pre-line border-x border-gray-200 p-4 dark:border-gray-700" rowspan="2">
@@ -187,7 +220,7 @@ function toggleItem(no) {
                                 class="text-xs text-gray-400 hover:text-gray-600"
                                 @click="toggleItem(item.no)"
                               >
-                                收起
+                                {{ t.collapseShort }}
                               </button>
                             </div>
                           </template>
@@ -196,7 +229,7 @@ function toggleItem(no) {
                       <tr>
                         <td class="p-4">
                           <div v-if="isItemVisible(item.no)" class="flex items-start">
-                            <div class="mr-3 mt-1 flex-shrink-0" title="来自 ChatGPT">
+                            <div class="mr-3 mt-1 flex-shrink-0" :title="t.gptRef">
                               <i class="i-simple-icons-openai block" />
                             </div>
                             <div>{{ item.chatgpt }}</div>
