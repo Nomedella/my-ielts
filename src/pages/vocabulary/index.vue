@@ -68,6 +68,8 @@ watch(isShowMeaning, (val) => {
 })
 
 function handleKeydown(ev) {
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(ev.target?.tagName))
+    return
   if (['ArrowLeft', 'ArrowRight', ' '].includes(ev.key)) {
     ev.preventDefault()
     const audioTags = document.getElementsByTagName('audio')
@@ -200,18 +202,20 @@ function onInputFocusIn(word) {
     playWord(word)
 }
 
-function getInputStyleClass(item) {
-  const cls = {
-    error: 'ml-3 bg-red-50 border border-red-500 text-red-900 placeholder-red-700 text-sm rounded-lg focus:ring-red-500 dark:bg-gray-700 focus:border-red-500 inline-block p-2.5 dark:text-red-500 dark:placeholder-red-500 dark:border-red-500',
-    normal: 'ml-3 inline-block border border-gray-300 rounded-lg bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 focus:border-blue-500 dark:bg-gray-700 dark:text-white focus:ring-blue-500 dark:focus:border-blue-500 dark:focus:ring-blue-500 dark:placeholder-gray-400',
-    success: 'ml-3 bg-green-50 border border-green-500 text-green-900 dark:text-green-400 placeholder-green-700 dark:placeholder-green-500 text-sm rounded-lg focus:ring-green-500 focus:border-green-500 inline-block p-2.5 dark:bg-gray-700 dark:border-green-500',
+function getInputStyleClass(item, isMobile = false) {
+  const base = isMobile
+    ? 'w-full rounded-lg border px-3 py-2 text-base'
+    : 'ml-3 inline-block rounded-lg border p-2.5 text-sm'
+
+  const stateCls = {
+    error: 'bg-red-50 border-red-500 text-red-900 placeholder-red-700 focus:ring-red-500 focus:border-red-500 dark:bg-gray-700 dark:text-red-400 dark:placeholder-red-500 dark:border-red-500',
+    normal: 'bg-gray-50 border-gray-300 text-gray-900 focus:border-blue-500 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400 dark:focus:border-blue-500 dark:focus:ring-blue-500',
+    success: 'bg-green-50 border-green-500 text-green-900 placeholder-green-700 focus:ring-green-500 focus:border-green-500 dark:bg-gray-700 dark:text-green-400 dark:placeholder-green-500 dark:border-green-500',
   }
-  if (item.spellValue) {
-    if (item.spellError)
-      return cls.error
-    return cls.success
-  }
-  return cls.normal
+
+  if (item.spellValue)
+    return `${base} ${item.spellError ? stateCls.error : stateCls.success}`
+  return `${base} ${stateCls.normal}`
 }
 
 function resetTraining() {
@@ -241,59 +245,233 @@ function copyAllError() {
 </script>
 
 <template>
-  <div class="px-4 pt-6 2xl:px-0">
-    <div class="border border-gray-200 rounded-lg bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-6">
+  <div class="px-2 pt-4 sm:px-4 sm:pt-6 2xl:px-0">
+    <div class="border border-gray-200 rounded-lg bg-white p-3 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-6">
       <!-- Card header -->
-      <div class="items-center justify-between lg:flex">
-        <div class="mb-4 lg:mb-0">
-          <h3 class="mb-2 text-xl font-bold text-gray-900 dark:text-white">
+      <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+        <div>
+          <h3 class="mb-1 text-xl font-bold text-gray-900 dark:text-white">
             雅思词汇真经
           </h3>
-          <span class="text-base font-normal text-gray-500 dark:text-gray-400">涵盖雅思必备核心词，逻辑词群记忆法</span>
+          <span class="text-sm font-normal text-gray-500 sm:text-base dark:text-gray-400">涵盖雅思必备核心词，逻辑词群记忆法</span>
         </div>
-        <div class="items-center sm:flex">
-          <div class="flex flex-wrap items-center gap-y-2">
-            <select
-              v-model="category"
-              class="block w-full flex-1 border border-gray-300 rounded-lg bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 focus:border-blue-500 dark:bg-gray-700 dark:text-white focus:ring-blue-500 dark:focus:border-blue-500 dark:focus:ring-blue-500 dark:placeholder-gray-400"
-            >
-              <option v-for="(_, k) in refVocabulary" :key="k" :value="k">
-                {{ k }}
-              </option>
-            </select>
-            <label class="ml-2 inline-flex cursor-pointer items-center">
+
+        <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <select
+            v-model="category"
+            class="block w-full border border-gray-300 rounded-lg bg-gray-50 p-2.5 text-base text-gray-900 sm:w-auto sm:text-sm dark:border-gray-600 focus:border-blue-500 dark:bg-gray-700 dark:text-white focus:ring-blue-500 dark:focus:border-blue-500 dark:focus:ring-blue-500"
+          >
+            <option v-for="(_, k) in refVocabulary" :key="k" :value="k">
+              {{ k }}
+            </option>
+          </select>
+
+          <div class="grid grid-cols-2 gap-x-4 gap-y-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
+            <label class="inline-flex cursor-pointer items-center">
               <input v-model="isTrainingModel" type="checkbox" class="peer sr-only">
               <div
-                class="peer relative h-6 w-11 rounded-full bg-gray-200 after:absolute after:start-[2px] after:top-[2px] after:h-5 after:w-5 after:border after:border-gray-300 dark:border-gray-600 after:rounded-full after:bg-white dark:bg-gray-700 peer-checked:bg-blue-600 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white dark:peer-focus:ring-blue-800 rtl:peer-checked:after:-translate-x-full"
+                class="peer relative h-6 w-11 flex-shrink-0 rounded-full bg-gray-200 after:absolute after:start-[2px] after:top-[2px] after:h-5 after:w-5 after:border after:border-gray-300 dark:border-gray-600 after:rounded-full after:bg-white dark:bg-gray-700 peer-checked:bg-blue-600 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white dark:peer-focus:ring-blue-800 rtl:peer-checked:after:-translate-x-full"
               />
-              <span class="ms-3 text-sm font-medium text-gray-900 dark:text-gray-300">练习模式</span>
+              <span class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">练习模式</span>
             </label>
-            <label v-if="isTrainingModel" class="ml-2 inline-flex cursor-pointer items-center">
+            <label v-if="isTrainingModel" class="inline-flex cursor-pointer items-center">
               <input v-model="isShowMeaning" type="checkbox" class="peer sr-only">
               <div
-                class="peer relative h-6 w-11 rounded-full bg-gray-200 after:absolute after:start-[2px] after:top-[2px] after:h-5 after:w-5 after:border after:border-gray-300 dark:border-gray-600 after:rounded-full after:bg-white dark:bg-gray-700 peer-checked:bg-blue-600 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white dark:peer-focus:ring-blue-800 rtl:peer-checked:after:-translate-x-full"
+                class="peer relative h-6 w-11 flex-shrink-0 rounded-full bg-gray-200 after:absolute after:start-[2px] after:top-[2px] after:h-5 after:w-5 after:border after:border-gray-300 dark:border-gray-600 after:rounded-full after:bg-white dark:bg-gray-700 peer-checked:bg-blue-600 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white dark:peer-focus:ring-blue-800 rtl:peer-checked:after:-translate-x-full"
               />
-              <span class="ms-3 text-sm font-medium text-gray-900 dark:text-gray-300">全部词义</span>
+              <span class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">全部词义</span>
             </label>
-            <label v-if="isTrainingModel" class="ml-2 inline-flex cursor-pointer items-center">
+            <label v-if="isTrainingModel" class="inline-flex cursor-pointer items-center">
               <input v-model="isShowSource" type="checkbox" class="peer sr-only">
               <div
-                class="peer relative h-6 w-11 rounded-full bg-gray-200 after:absolute after:start-[2px] after:top-[2px] after:h-5 after:w-5 after:border after:border-gray-300 dark:border-gray-600 after:rounded-full after:bg-white dark:bg-gray-700 peer-checked:bg-blue-600 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white dark:peer-focus:ring-blue-800 rtl:peer-checked:after:-translate-x-full"
+                class="peer relative h-6 w-11 flex-shrink-0 rounded-full bg-gray-200 after:absolute after:start-[2px] after:top-[2px] after:h-5 after:w-5 after:border after:border-gray-300 dark:border-gray-600 after:rounded-full after:bg-white dark:bg-gray-700 peer-checked:bg-blue-600 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white dark:peer-focus:ring-blue-800 rtl:peer-checked:after:-translate-x-full"
               />
-              <span class="ms-3 text-sm font-medium text-gray-900 dark:text-gray-300">全部原词</span>
+              <span class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">全部原词</span>
             </label>
-            <label v-if="isTrainingModel" class="ml-2 inline-flex cursor-pointer items-center">
+            <label v-if="isTrainingModel" class="inline-flex cursor-pointer items-center">
               <input v-model="isAutoPlayWordAudio" type="checkbox" class="peer sr-only">
               <div
-                class="peer relative h-6 w-11 rounded-full bg-gray-200 after:absolute after:start-[2px] after:top-[2px] after:h-5 after:w-5 after:border after:border-gray-300 dark:border-gray-600 after:rounded-full after:bg-white dark:bg-gray-700 peer-checked:bg-blue-600 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white dark:peer-focus:ring-blue-800 rtl:peer-checked:after:-translate-x-full"
+                class="peer relative h-6 w-11 flex-shrink-0 rounded-full bg-gray-200 after:absolute after:start-[2px] after:top-[2px] after:h-5 after:w-5 after:border after:border-gray-300 dark:border-gray-600 after:rounded-full after:bg-white dark:bg-gray-700 peer-checked:bg-blue-600 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white dark:peer-focus:ring-blue-800 rtl:peer-checked:after:-translate-x-full"
               />
-              <span class="ms-3 text-sm font-medium text-gray-900 dark:text-gray-300">自动播词</span>
+              <span class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">自动播词</span>
             </label>
           </div>
         </div>
       </div>
-      <!-- Table -->
-      <div class="mt-6 flex flex-col">
+
+      <!-- 章节音频条（手机与电脑通用，避免重复加载） -->
+      <div class="mt-4 flex flex-col gap-3 rounded-lg bg-gray-100 p-3 text-sm text-gray-900 sm:mt-6 sm:flex-row sm:items-center sm:justify-between sm:px-4 sm:py-4 dark:bg-gray-700 dark:text-white">
+        <div class="flex flex-wrap items-baseline gap-x-2">
+          <span class="text-base font-semibold sm:text-lg">{{ category }}</span>
+          <span class="text-xs text-gray-600 sm:text-sm dark:text-gray-300">
+            （{{ refVocabulary[category].groupCount }} 组 {{ refVocabulary[category].wordCount }} 个词）
+          </span>
+        </div>
+        <audio controls class="chapter h-10 w-full sm:w-80">
+          <source :src="`vocabulary/audio/${refVocabulary[category].audio}`" type="audio/mpeg">
+        </audio>
+      </div>
+
+      <!-- 手机端卡片列表（< 768px 显示） -->
+      <div class="mt-4 block space-y-3 md:hidden">
+        <template v-for="(wordGroup, i) of refVocabulary[category].words" :key="`m_${wordGroup.label || i}`">
+          <div
+            v-for="item of wordGroup"
+            v-show="(isTrainingModel && (isOnlyShowErrors ? item.spellError : true)) || !isTrainingModel"
+            :key="`m_${item.id}`"
+            :class="`group-color-${i % 15}`"
+            class="border border-gray-200 rounded-lg bg-white p-3.5 shadow-sm dark:border-gray-700 dark:bg-gray-800/80"
+          >
+            <!-- 顶部：序号 + 词性 + 音频按钮 -->
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-300">
+                  #{{ item.id }}
+                </span>
+                <span class="text-sm text-gray-600 dark:text-gray-300" style="font-style: italic; font-family: times;">
+                  {{ item.pos }}
+                </span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  tabindex="-1"
+                  class="inline-flex items-center gap-1 rounded-md border border-gray-300 bg-gray-50 px-2.5 py-1.5 text-xs font-medium text-gray-700 active:bg-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
+                  @click="playWord(item.word[0])"
+                >
+                  <i class="i-ph-speaker-simple-high-bold inline-block text-sm" />
+                  播词
+                </button>
+                <button
+                  type="button"
+                  tabindex="-1"
+                  class="inline-flex items-center gap-1 rounded-md border border-gray-300 bg-gray-50 px-2.5 py-1.5 text-xs font-medium text-gray-700 active:bg-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
+                  @click="playSentence(`vocabulary/audio/${category}/${item.word[0]}.mp3`)"
+                >
+                  ▶ 例句
+                </button>
+              </div>
+            </div>
+
+            <!-- 练习模式输入框 -->
+            <div v-if="isTrainingModel" class="mt-3 flex items-center gap-2">
+              <input
+                v-model="item.inputValue"
+                data-vocab-input
+                type="text"
+                autocomplete="off"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                enterkeyhint="next"
+                placeholder="输入拼写，回车跳下一词"
+                :class="getInputStyleClass(item, true)"
+                @focusout="judgeItem(item)"
+                @focusin="onInputFocusIn(item.word[0])"
+                @keydown="onInputKeydown($event, item)"
+              >
+              <span
+                v-if="item.spellValue"
+                class="w-6 flex-shrink-0 text-center text-lg font-bold"
+                :class="item.spellError ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'"
+              >
+                {{ item.spellError ? '✗' : '✓' }}
+              </span>
+            </div>
+
+            <!-- 原词区域 -->
+            <div class="mt-3 flex items-start justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <template v-if="!isTrainingModel || item.showSource">
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <a
+                      v-for="w in item.word"
+                      :key="w"
+                      class="text-lg font-bold text-gray-900 hover:underline dark:text-white"
+                      :title="`在剑桥词典中查询 ${w}`"
+                      target="_blank"
+                      :href="`https://dictionary.cambridge.org/dictionary/english-chinese-simplified/${w}`"
+                    >{{ w }}</a>
+                  </div>
+                </template>
+                <button
+                  v-else
+                  type="button"
+                  tabindex="-1"
+                  class="inline-flex items-center gap-1.5 rounded-md bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-600 active:bg-gray-200 dark:bg-gray-700 dark:text-gray-300"
+                  @click="item.showSource = true"
+                >
+                  <i class="i-ph-eye-bold inline-block" />
+                  点击显示原词
+                </button>
+              </div>
+
+              <div class="flex flex-shrink-0 items-center gap-2 pt-0.5">
+                <button
+                  v-if="isTrainingModel && item.showSource"
+                  type="button"
+                  tabindex="-1"
+                  title="隐藏原词"
+                  class="rounded p-1.5 text-gray-500 active:bg-gray-100 dark:text-gray-400 dark:active:bg-gray-700"
+                  @click="item.showSource = false"
+                >
+                  <i class="i-ph-eye-slash-bold block text-base" />
+                </button>
+                <button
+                  v-if="!isTrainingModel || item.showSource"
+                  type="button"
+                  tabindex="-1"
+                  title="复制单词"
+                  class="rounded p-1.5 text-gray-500 active:bg-gray-100 dark:text-gray-400 dark:active:bg-gray-700"
+                  @click="copyText(item)"
+                >
+                  <i class="i-ph-copy block text-base" />
+                </button>
+              </div>
+            </div>
+
+            <!-- 词义区域 -->
+            <div class="mt-2.5 text-sm leading-relaxed text-gray-700 dark:text-gray-200">
+              <template v-if="!isTrainingModel">
+                {{ item.meaning }}
+              </template>
+              <template v-else>
+                <div
+                  v-if="item.showMeaning"
+                  class="cursor-pointer rounded bg-gray-50 px-2.5 py-1.5 dark:bg-gray-700/60"
+                  title="点击隐藏词义"
+                  @click="item.showMeaning = false"
+                >
+                  {{ item.meaning }}
+                </div>
+                <button
+                  v-else
+                  type="button"
+                  tabindex="-1"
+                  class="inline-flex items-center gap-1.5 rounded-md bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-600 active:bg-gray-200 dark:bg-gray-700 dark:text-gray-300"
+                  @click="item.showMeaning = true"
+                >
+                  <i class="i-ph-eye-bold inline-block" />
+                  点击显示词义
+                </button>
+              </template>
+            </div>
+
+            <!-- 非练习模式：例句与拓展 -->
+            <div v-if="!isTrainingModel && (item.example || item.extra)" class="mt-2.5 border-t border-gray-100 pt-2.5 text-xs leading-relaxed text-gray-500 space-y-1.5 dark:border-gray-700 dark:text-gray-400">
+              <p v-if="item.example">
+                <span class="font-medium text-gray-600 dark:text-gray-300">例句：</span>{{ item.example }}
+              </p>
+              <p v-if="item.extra">
+                <span class="font-medium text-gray-600 dark:text-gray-300">拓展：</span>{{ item.extra }}
+              </p>
+            </div>
+          </div>
+        </template>
+      </div>
+
+      <!-- 电脑端表格（>= 768px 显示） -->
+      <div class="mt-4 hidden flex-col md:flex">
         <div class="overflow-x-auto rounded-lg">
           <div class="inline-block min-w-full align-middle">
             <div class="overflow-hidden shadow sm:rounded-lg">
@@ -324,25 +502,7 @@ function copyAllError() {
                   </tr>
                 </thead>
                 <tbody class="bg-white dark:bg-gray-800">
-                  <tr class="bg-hex-f3f3f3">
-                    <td
-                      colspan="7"
-                      class="px-4 py-6 text-sm font-normal text-gray-900 dark:bg-gray-500 dark:text-white"
-                    >
-                      <div class="flex flex-row">
-                        <div class="flex flex-1 items-center">
-                          <span class="text-lg">{{ category }}</span>
-                          （ {{ refVocabulary[category].groupCount }} 组 {{ refVocabulary[category].wordCount }} 个词 ）
-                        </div>
-                        <div class="justify-items-end">
-                          <audio controls class="chapter">
-                            <source :src="`vocabulary/audio/${refVocabulary[category].audio}`" type="audio/mpeg">
-                          </audio>
-                        </div>
-                      </div>
-                    </td>
-                  </tr>
-                  <template v-for="(wordGroup, i) of refVocabulary[category].words" :key="wordGroup.label">
+                  <template v-for="(wordGroup, i) of refVocabulary[category].words" :key="wordGroup.label || i">
                     <tr
                       v-for="item of wordGroup"
                       v-show="(isTrainingModel && (isOnlyShowErrors ? item.spellError : true)) || !isTrainingModel"
@@ -354,7 +514,7 @@ function copyAllError() {
                       <td class="p-4">
                         {{ item.id }}
                       </td>
-                      <td class="px-2 py-3 whitespace-nowrap">
+                      <td class="whitespace-nowrap px-2 py-3">
                         <div class="flex items-center">
                           <i
                             class="i-ph-speaker-simple-high-bold inline-block cursor-pointer text-base hover:text-blue-600"
@@ -378,11 +538,13 @@ function copyAllError() {
                               @click="item.showSource = !item.showSource"
                             />
                             <input
-                              :id="item.id"
                               v-model="item.inputValue"
                               data-vocab-input
                               autocomplete="off"
-                              :class="getInputStyleClass(item)"
+                              autocapitalize="none"
+                              autocorrect="off"
+                              spellcheck="false"
+                              :class="getInputStyleClass(item, false)"
                               type="text"
                               @focusout="judgeItem(item)"
                               @focusin="onInputFocusIn(item.word[0])"
@@ -470,31 +632,30 @@ function copyAllError() {
           </div>
         </div>
       </div>
+
       <!-- Card Footer -->
-      <div class="flex items-center justify-between pt-3 sm:pt-6">
-        <div>
-          <p v-if="isTrainingModel">
-            {{ trainingStats }}
-          </p>
-        </div>
-        <div v-if="isTrainingModel" class="flex-shrink-0">
+      <div v-if="isTrainingModel" class="flex flex-col justify-between gap-3 pt-4 sm:flex-row sm:items-center sm:pt-6">
+        <p class="text-sm text-gray-700 dark:text-gray-300">
+          {{ trainingStats }}
+        </p>
+        <div class="grid grid-cols-3 gap-2 sm:flex sm:flex-shrink-0">
           <button
             type="button"
-            class="rounded-lg bg-gray-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-gray-700 focus:outline-none focus:ring-4 focus:ring-gray-300 dark:bg-gray-600 dark:hover:bg-gray-700 dark:focus:ring-gray-800"
+            class="rounded-lg bg-gray-600 px-3 py-2.5 text-xs font-medium text-white sm:px-5 sm:text-sm hover:bg-gray-700 focus:outline-none focus:ring-4 focus:ring-gray-300 dark:bg-gray-600 dark:hover:bg-gray-700 dark:focus:ring-gray-800"
             @click="resetTraining"
           >
             重置本页
           </button>
           <button
             type="button"
-            class="ml-2 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-medium text-white dark:bg-blue-600 hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
+            class="rounded-lg bg-blue-700 px-3 py-2.5 text-xs font-medium text-white sm:px-5 sm:text-sm dark:bg-blue-600 hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
             @click="isOnlyShowErrors = !isOnlyShowErrors"
           >
-            {{ isOnlyShowErrors ? '展示所有' : '仅展示错词' }}
+            {{ isOnlyShowErrors ? '展示所有' : '仅看错词' }}
           </button>
           <button
             type="button"
-            class="ml-2 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-medium text-white dark:bg-blue-600 hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
+            class="rounded-lg bg-blue-700 px-3 py-2.5 text-xs font-medium text-white sm:px-5 sm:text-sm dark:bg-blue-600 hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
             @click="copyAllError"
           >
             拷贝错词
