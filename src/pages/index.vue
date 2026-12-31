@@ -10,64 +10,72 @@ const menus = reactive([
     label: '词汇',
     icon: 'i-carbon-chart-histogram',
     link: '/vocabulary',
-    desc: '包含雅思词汇真经内容，按场景分组',
-  },
-  {
-    label: '听力',
-    icon: 'i-carbon-headphones',
-    link: '/listening',
-    desc: '听力基本概念，179 考点词同义替换和雅思王语料库',
-  },
-  {
-    label: '阅读',
-    icon: 'i-carbon-white-paper',
-    link: '/reading',
-    desc: '538 考点词同义替换',
-  },
-  {
-    label: '写作',
-    icon: 'i-carbon-edit',
-    link: '/writing',
-    desc: '100 句翻译练习、大小作文',
+    desc: '雅思词汇真经，按场景分组与听写练习',
   },
   {
     label: '单词练习',
     icon: 'i-carbon-keyboard',
     link: '/vocabulary/typing',
-    desc: '背景单词跟打练习，提升打字速度与单词读写熟悉度',
+    desc: '听音拼写与打字练习，提升单词熟练度',
+  },
+  {
+    label: '阅读',
+    icon: 'i-carbon-white-paper',
+    link: '/reading',
+    desc: '538 考点词同义替换速查',
+  },
+  {
+    label: '写作',
+    icon: 'i-carbon-edit',
+    link: '/writing',
+    desc: '100 句翻译练习与参考译文',
+  },
+  {
+    label: '听力',
+    icon: 'i-carbon-headphones',
+    link: '/listening',
+    desc: '听力技巧、179 考点词与雅思王语料库',
   },
 ])
 </script>
 
 <template>
-  <div class="px-4 pt-6 2xl:px-0">
+  <div class="px-2.5 pt-3 sm:px-4 sm:pt-6 2xl:px-0">
     <section class="mb-4 border border-gray-200 rounded-lg bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-6">
-      <div class="mx-auto max-w-screen-xl px-4 py-8 lg:px-6 sm:py-16">
-        <h1 style="font-family: Charmonman;" class="mb-16 text-center text-6xl text-gray-900 dark:text-white">
+      <div class="mx-auto max-w-screen-xl px-1 py-3 lg:px-6 sm:px-4 sm:py-12">
+        <h1
+          style="font-family: Charmonman;"
+          class="mb-5 text-center text-3xl leading-snug text-gray-900 md:text-6xl sm:mb-12 sm:text-5xl dark:text-white"
+        >
           Salvation lies within <span class="font-bold text-#f00">IELTS</span>
         </h1>
-        <div class="mb-8 max-w-screen-md lg:mb-16">
-          <h2 class="mb-4 text-4xl font-extrabold tracking-tight text-gray-900 dark:text-white">
+
+        <div class="mb-5 max-w-screen-md sm:mb-12">
+          <h2 class="mb-1.5 text-xl font-extrabold tracking-tight text-gray-900 md:text-4xl sm:mb-3 sm:text-3xl dark:text-white">
             我的 IELTS 备考中心
           </h2>
-          <p class="text-gray-500 sm:text-xl dark:text-gray-400">
+          <p class="text-xs text-gray-500 sm:text-lg dark:text-gray-400">
             Hello, This is Frank. 这里包含我备考准备的一切，从词汇开始...
           </p>
         </div>
-        <div class="md:grid lg:grid-cols-3 md:grid-cols-2 md:gap-12 space-y-8 md:space-y-0">
+
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-3 md:gap-8 sm:gap-5">
           <RouterLink
-            v-for="m in menus"
+            v-for="(m, idx) in menus"
             :key="m.label"
             :to="m.link"
-            class="block"
+            :class="idx === menus.length - 1 ? 'col-span-2 lg:col-span-1' : ''"
+            class="block border border-gray-200 rounded-xl bg-gray-50/70 p-3.5 transition-all active:scale-[0.98] hover:border-blue-400 hover:bg-blue-50/40 sm:p-5 dark:border-gray-700 dark:bg-gray-700/40 dark:hover:border-blue-500 dark:hover:bg-gray-700/80"
           >
-            <div class="mb-4 h-10 w-10 flex items-center justify-center rounded-full bg-primary-100 lg:h-12 lg:w-12 dark:bg-primary-900">
-              <i class="block h-5 w-5 text-primary-600 lg:h-6 lg:w-6 dark:text-primary-300" :class="m.icon" />
+            <div class="mb-2 flex items-center gap-2.5 sm:mb-3 sm:block">
+              <div class="h-9 w-9 flex flex-shrink-0 items-center justify-center rounded-full bg-primary-100 sm:mb-3 lg:h-12 lg:w-12 sm:h-10 sm:w-10 dark:bg-primary-900">
+                <i class="block h-4 w-4 text-primary-600 lg:h-6 lg:w-6 sm:h-5 sm:w-5 dark:text-primary-300" :class="m.icon" />
+              </div>
+              <h3 class="text-base font-bold text-gray-900 sm:text-xl dark:text-white">
+                {{ m.label }}
+              </h3>
             </div>
-            <h3 class="mb-2 text-xl font-bold dark:text-white">
-              {{ m.label }}
-            </h3>
-            <p class="text-gray-500 dark:text-gray-400">
+            <p class="text-xs leading-relaxed text-gray-500 sm:text-sm dark:text-gray-400">
               {{ m.desc }}
             </p>
           </RouterLink>
