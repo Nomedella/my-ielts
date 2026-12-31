@@ -1,5 +1,48 @@
 <script setup>
+import { useLang } from '../../composables/lang'
 import words from './reading538words'
+
+const { isEn } = useLang()
+
+const t = computed(() => (isEn.value
+  ? {
+      title: 'Reading 538 Key Paraphrases',
+      subtitle: 'Search by key word, meaning, or synonym',
+      searchPlaceholder: 'Search word / meaning / synonym',
+      practiceBtn: 'Practice',
+      audioBtn: 'Audio',
+      audioTitle: 'Play pronunciation',
+      colRank: 'Rank',
+      colWord: 'Key Word',
+      colPos: 'POS',
+      colMeaning: 'Meaning',
+      colSynonym: 'Paraphrases',
+    }
+  : {
+      title: '阅读 538 考点词同义替换',
+      subtitle: '支持按考点词、中文词义或同义替换词快速搜索',
+      searchPlaceholder: '搜索考点词 / 释义 / 替换词',
+      practiceBtn: '练习',
+      audioBtn: '发音',
+      audioTitle: '播放发音',
+      colRank: '排名',
+      colWord: '考点词',
+      colPos: '词性',
+      colMeaning: '词义',
+      colSynonym: '同义替换',
+    }))
+
+function formatNoResult(q) {
+  return isEn.value
+    ? `No key words matching "${q}"`
+    : `没有找到匹配「${q}」的考点词`
+}
+
+function formatCambridgeTitle(w) {
+  return isEn.value
+    ? `Look up "${w}" in Cambridge Dictionary`
+    : `在剑桥词典中查询 ${w}`
+}
 
 const ws = reactive(words)
 const keyword = ref('')
@@ -82,10 +125,10 @@ onUnmounted(() => {
       <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 class="text-xl font-bold text-gray-900 dark:text-white">
-            阅读 538 考点词同义替换
+            {{ t.title }}
           </h2>
           <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            支持按考点词、中文词义或同义替换词快速搜索
+            {{ t.subtitle }}
           </p>
         </div>
         <div class="flex items-center gap-2">
@@ -98,7 +141,7 @@ onUnmounted(() => {
             <input
               v-model="keyword"
               type="search"
-              placeholder="搜索考点词 / 释义 / 替换词"
+              :placeholder="t.searchPlaceholder"
               class="block w-full border border-gray-300 rounded-lg bg-gray-50 p-2.5 pl-10 text-base text-gray-900 sm:text-sm dark:border-gray-600 focus:border-blue-500 dark:bg-gray-700 dark:text-white focus:ring-blue-500 dark:placeholder-gray-400"
             >
           </div>
@@ -107,13 +150,13 @@ onUnmounted(() => {
             class="flex-shrink-0 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-medium text-white dark:bg-blue-600 hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
             @click="$router.push('/listening/179practice')"
           >
-            练习
+            {{ t.practiceBtn }}
           </button>
         </div>
       </div>
 
       <div v-if="filteredWs.length === 0" class="py-12 text-center text-sm text-gray-500 dark:text-gray-400">
-        没有找到匹配「{{ keyword }}」的考点词
+        {{ formatNoResult(keyword) }}
       </div>
 
       <template
@@ -130,7 +173,7 @@ onUnmounted(() => {
             </p>
           </div>
 
-          <!-- 手机端卡片布局 (< 768px) -->
+          <!-- 手机端卡片布局 -->
           <div class="block space-y-3 md:hidden">
             <div
               v-for="w in cat.words"
@@ -145,7 +188,7 @@ onUnmounted(() => {
                     </span>
                     <a
                       class="text-lg font-bold text-gray-900 hover:underline dark:text-white"
-                      :title="`在剑桥词典中查询 ${w[1]}`"
+                      :title="formatCambridgeTitle(w[1])"
                       :href="`https://dictionary.cambridge.org/dictionary/english-chinese-simplified/${w[1]}`"
                       target="_blank"
                     >{{ w[1] }}</a>
@@ -153,16 +196,16 @@ onUnmounted(() => {
                 </div>
                 <button
                   type="button"
-                  class="inline-flex flex-shrink-0 items-center gap-1 rounded-md border border-gray-300 bg-gray-50 px-2.5 py-1.5 text-xs font-medium text-gray-700 active:bg-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
+                  class="inline-flex flex-shrink-0 items-center gap-1 border border-gray-300 rounded-md bg-gray-50 px-2.5 py-1.5 text-xs font-medium text-gray-700 active:bg-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
                   @click="play(w[1])"
                 >
                   <i class="i-carbon-volume-up-filled inline-block text-sm" />
-                  发音
+                  {{ t.audioBtn }}
                 </button>
               </div>
 
               <!-- 词性与词义 -->
-              <div class="mt-2.5 space-y-1 text-sm text-gray-700 dark:text-gray-200">
+              <div class="mt-2.5 text-sm text-gray-700 space-y-1 dark:text-gray-200">
                 <div
                   v-for="(meaning, idx) in toList(w[3])"
                   :key="idx"
@@ -178,7 +221,7 @@ onUnmounted(() => {
               <!-- 同义替换 -->
               <div class="mt-3 rounded-md bg-blue-50/70 px-3 py-2 text-xs leading-relaxed text-gray-700 dark:bg-blue-900/20 dark:text-gray-200">
                 <div class="mb-0.5 font-semibold text-blue-700 dark:text-blue-300">
-                  同义替换
+                  {{ t.colSynonym }}
                 </div>
                 <div>{{ toList(w[4]).join(', ') }}</div>
                 <div v-if="w[5] && w[5].length > 0" class="mt-1 border-t border-blue-100 pt-1 text-gray-600 dark:border-blue-800/50 dark:text-gray-300">
@@ -188,26 +231,26 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- 电脑端表格布局 (>= 768px) -->
+          <!-- 电脑端表格布局 -->
           <div class="hidden overflow-x-auto rounded-lg md:block">
             <table class="w-full text-left text-sm text-gray-500 dark:text-gray-400">
               <thead class="bg-gray-50 text-xs uppercase text-gray-700 dark:bg-gray-700 dark:text-gray-400">
                 <tr>
                   <th class="w-0 whitespace-nowrap px-4 py-3">
-                    排名
+                    {{ t.colRank }}
                   </th>
                   <th class="w-0 px-3 py-3" />
                   <th scope="col" class="w-0 whitespace-nowrap px-4 py-3">
-                    考点词
+                    {{ t.colWord }}
                   </th>
                   <th scope="col" class="w-0 whitespace-nowrap px-4 py-3">
-                    词性
+                    {{ t.colPos }}
                   </th>
                   <th scope="col" class="w-72 px-4 py-3">
-                    词义
+                    {{ t.colMeaning }}
                   </th>
                   <th scope="col" class="px-4 py-3">
-                    同义替换
+                    {{ t.colSynonym }}
                   </th>
                 </tr>
               </thead>
@@ -224,7 +267,7 @@ onUnmounted(() => {
                     <button
                       type="button"
                       class="cursor-pointer text-gray-600 hover:text-blue-600 dark:text-gray-300"
-                      title="播放发音"
+                      :title="t.audioTitle"
                       @click="play(w[1])"
                     >
                       <i class="i-carbon-volume-up-filled block" />
@@ -233,7 +276,7 @@ onUnmounted(() => {
                   <th scope="row" class="whitespace-nowrap px-4 py-4 font-medium text-gray-900 dark:text-white">
                     <a
                       class="hover:underline"
-                      :title="`在剑桥词典中查询 ${w[1]}`"
+                      :title="formatCambridgeTitle(w[1])"
                       :href="`https://dictionary.cambridge.org/dictionary/english-chinese-simplified/${w[1]}`"
                       target="_blank"
                     >{{ w[1] }}</a>
