@@ -1,5 +1,46 @@
 <script setup lang="ts">
+import { useLang } from '../../composables/lang'
 import vocabulary from './vocabulary'
+
+const { isEn } = useLang()
+
+const t = computed(() => (isEn.value
+  ? {
+      title: 'Word Typing Practice',
+      subtitle: 'Spell from audio or meaning; auto-advances when correct',
+      showWordSwitch: 'Show Word (Copy Mode)',
+      autoPlaySwitch: 'Auto Audio',
+      accuracy: 'Accuracy',
+      wpm: 'WPM',
+      progress: 'Progress',
+      playWordBtn: 'Word',
+      playSentenceBtn: '▶ Sent.',
+      hideWordBtn: 'Hide Word',
+      peekWordBtn: 'Peek Word',
+      inputPlaceholder: 'Type spelling here...',
+      prevBtn: '← Prev',
+      nextBtn: 'Skip / Next →',
+      finishTitle: 'Well done! Chapter completed 🎉',
+      retryBtn: 'Practice Again',
+    }
+  : {
+      title: '单词打字练习',
+      subtitle: '听音或看释义拼写，输入正确自动切换下一词',
+      showWordSwitch: '显示原词（跟打）',
+      autoPlaySwitch: '自动播词',
+      accuracy: '准确率',
+      wpm: 'WPM',
+      progress: '进度',
+      playWordBtn: '播词',
+      playSentenceBtn: '▶ 例句',
+      hideWordBtn: '隐藏原词',
+      peekWordBtn: '偷看原词',
+      inputPlaceholder: '在此输入单词拼写...',
+      prevBtn: '← 上一词',
+      nextBtn: '跳过 / 下一词 →',
+      finishTitle: '太棒了！恭喜完成本章练习 🎉',
+      retryBtn: '再练一次',
+    }))
 
 const CHAPTER_KEY = 'vocabulary_typing_chapter'
 const chapters = Object.keys(vocabulary)
@@ -12,7 +53,6 @@ const wpm = ref(0)
 const accuracy = ref(100)
 const isFinished = ref(false)
 
-// 默认隐藏原词（默写模式），避免原词直接盖在输入位置上；开启后原词独立显示在上方
 const isShowWord = ref(false)
 const isAutoPlay = ref(true)
 const tempReveal = ref(false)
@@ -193,10 +233,10 @@ onUnmounted(() => {
       <div class="mb-5 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 class="text-2xl font-extrabold text-gray-900 sm:text-3xl dark:text-white">
-            单词打字练习
+            {{ t.title }}
           </h1>
           <p class="mt-1 text-xs text-gray-600 sm:text-sm dark:text-gray-400">
-            听音或看释义拼写，输入正确自动切换下一词
+            {{ t.subtitle }}
           </p>
         </div>
         <select
@@ -214,16 +254,16 @@ onUnmounted(() => {
       </div>
 
       <!-- Mode Switches -->
-      <div class="mb-4 flex flex-wrap items-center gap-4 rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+      <div class="mb-4 flex flex-wrap items-center gap-4 border border-gray-200 rounded-xl bg-white px-4 py-3 shadow-sm dark:border-gray-700 dark:bg-gray-800">
         <label class="inline-flex cursor-pointer items-center">
           <input v-model="isShowWord" type="checkbox" class="peer sr-only">
           <div class="peer relative h-6 w-11 flex-shrink-0 rounded-full bg-gray-200 after:absolute after:start-[2px] after:top-[2px] after:h-5 after:w-5 after:border after:border-gray-300 dark:border-gray-600 after:rounded-full after:bg-white dark:bg-gray-700 peer-checked:bg-blue-600 after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white" />
-          <span class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">显示原词（跟打）</span>
+          <span class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">{{ t.showWordSwitch }}</span>
         </label>
         <label class="inline-flex cursor-pointer items-center">
           <input v-model="isAutoPlay" type="checkbox" class="peer sr-only">
           <div class="peer relative h-6 w-11 flex-shrink-0 rounded-full bg-gray-200 after:absolute after:start-[2px] after:top-[2px] after:h-5 after:w-5 after:border after:border-gray-300 dark:border-gray-600 after:rounded-full after:bg-white dark:bg-gray-700 peer-checked:bg-blue-600 after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white" />
-          <span class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">自动播词</span>
+          <span class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">{{ t.autoPlaySwitch }}</span>
         </label>
       </div>
 
@@ -231,7 +271,7 @@ onUnmounted(() => {
       <div class="mb-5 grid grid-cols-3 gap-2.5 sm:mb-8 sm:gap-4">
         <div class="border border-gray-200 rounded-xl bg-white p-3 text-center shadow-sm sm:p-4 dark:border-gray-700 dark:bg-gray-800">
           <div class="mb-1 text-xs uppercase tracking-wider text-gray-500">
-            准确率
+            {{ t.accuracy }}
           </div>
           <div
             class="text-lg font-bold sm:text-2xl"
@@ -242,7 +282,7 @@ onUnmounted(() => {
         </div>
         <div class="border border-gray-200 rounded-xl bg-white p-3 text-center shadow-sm sm:p-4 dark:border-gray-700 dark:bg-gray-800">
           <div class="mb-1 text-xs uppercase tracking-wider text-gray-500">
-            WPM
+            {{ t.wpm }}
           </div>
           <div class="text-lg font-bold text-blue-500 sm:text-2xl">
             {{ wpm }}
@@ -250,7 +290,7 @@ onUnmounted(() => {
         </div>
         <div class="border border-gray-200 rounded-xl bg-white p-3 text-center shadow-sm sm:p-4 dark:border-gray-700 dark:bg-gray-800">
           <div class="mb-1 text-xs uppercase tracking-wider text-gray-500">
-            进度
+            {{ t.progress }}
           </div>
           <div class="text-lg font-bold sm:text-2xl dark:text-white">
             {{ currentWordIndex + 1 }} / {{ words.length }}
@@ -265,18 +305,18 @@ onUnmounted(() => {
           <div class="flex items-center gap-2">
             <button
               type="button"
-              class="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-100 active:bg-gray-200 sm:text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
+              class="inline-flex items-center gap-1.5 border border-gray-300 rounded-lg bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-700 active:bg-gray-200 hover:bg-gray-100 sm:text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
               @click="playWord()"
             >
               <i class="i-ph-speaker-simple-high-bold inline-block text-base" />
-              播词
+              {{ t.playWordBtn }}
             </button>
             <button
               type="button"
-              class="inline-flex items-center gap-1 rounded-lg border border-gray-300 bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-100 active:bg-gray-200 sm:text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
+              class="inline-flex items-center gap-1 border border-gray-300 rounded-lg bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-700 active:bg-gray-200 hover:bg-gray-100 sm:text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
               @click="playSentence"
             >
-              ▶ 例句
+              {{ t.playSentenceBtn }}
             </button>
           </div>
           <button
@@ -286,11 +326,11 @@ onUnmounted(() => {
             @click="tempReveal = !tempReveal"
           >
             <i :class="tempReveal ? 'i-ph-eye-slash-bold' : 'i-ph-eye-bold'" class="inline-block" />
-            {{ tempReveal ? '隐藏原词' : '偷看原词' }}
+            {{ tempReveal ? t.hideWordBtn : t.peekWordBtn }}
           </button>
         </div>
 
-        <!-- Reference Word (Separate from typing area, never overlaps input) -->
+        <!-- Reference Word -->
         <div
           v-if="isShowWord || tempReveal"
           class="mb-4 text-center"
@@ -335,7 +375,7 @@ onUnmounted(() => {
             spellcheck="false"
             enterkeyhint="next"
             :disabled="isFinished"
-            placeholder="在此输入单词拼写..."
+            :placeholder="t.inputPlaceholder"
             class="block w-full border border-gray-300 rounded-xl bg-gray-50 px-4 py-3 text-center font-mono text-base text-gray-900 sm:text-lg dark:border-gray-600 focus:border-blue-500 dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
             @input="handleInput"
           >
@@ -362,17 +402,17 @@ onUnmounted(() => {
           <button
             type="button"
             :disabled="currentWordIndex === 0"
-            class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 disabled:cursor-not-allowed hover:bg-gray-100 disabled:opacity-40 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+            class="border border-gray-300 rounded-lg px-4 py-2 text-sm font-medium text-gray-700 disabled:cursor-not-allowed hover:bg-gray-100 disabled:opacity-40 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
             @click="prevWord"
           >
-            ← 上一词
+            {{ t.prevBtn }}
           </button>
           <button
             type="button"
-            class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+            class="border border-gray-300 rounded-lg px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
             @click="nextWord"
           >
-            跳过 / 下一词 →
+            {{ t.nextBtn }}
           </button>
         </div>
       </div>
@@ -383,14 +423,14 @@ onUnmounted(() => {
         class="mt-6 rounded-2xl bg-blue-600 p-6 text-center text-white shadow-xl"
       >
         <h2 class="mb-2 text-xl font-bold sm:text-2xl">
-          太棒了！恭喜完成本章练习 🎉
+          {{ t.finishTitle }}
         </h2>
         <button
           type="button"
           class="mt-3 rounded-full bg-white px-6 py-2 font-bold text-blue-600 transition-colors hover:bg-blue-50"
           @click="reset"
         >
-          再练一次
+          {{ t.retryBtn }}
         </button>
       </div>
     </div>
