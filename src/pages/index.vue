@@ -13,22 +13,10 @@ const menus = reactive([
     desc: '包含雅思词汇真经内容，按场景分组',
   },
   {
-    label: '语法',
-    icon: 'i-carbon-load-balancer-vpc ',
-    link: '/grammar',
-    desc: '新东方雅思语法课程，针对雅思考试设计，思维导图',
-  },
-  {
     label: '听力',
     icon: 'i-carbon-headphones',
     link: '/listening',
     desc: '听力基本概念，179 考点词同义替换和雅思王语料库',
-  },
-  {
-    label: '口语',
-    icon: 'i-carbon-microphone',
-    link: '/speaking',
-    desc: 'TODO 或许加入逻辑链相关内容',
   },
   {
     label: '阅读',
@@ -63,7 +51,7 @@ const menus = reactive([
             我的 IELTS 备考中心
           </h2>
           <p class="text-gray-500 sm:text-xl dark:text-gray-400">
-            Hello, This is Frank. 这里包含我备考准备的一切，从词汇、语法开始...
+            Hello, This is Frank. 这里包含我备考准备的一切，从词汇开始...
           </p>
         </div>
         <div class="md:grid lg:grid-cols-3 md:grid-cols-2 md:gap-12 space-y-8 md:space-y-0">
