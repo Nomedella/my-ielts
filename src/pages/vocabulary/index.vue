@@ -22,6 +22,26 @@ const refVocabulary = reactive(vocabulary)
 const chapterAudioRef = ref(null)
 const listTopRef = ref(null)
 
+// 固定工具栏动态高度测量，避免与顶栏重叠或遮挡下方内容
+const toolbarRef = ref(null)
+const headerHeight = ref(60)
+const toolbarHeight = ref(56)
+let resizeObserver = null
+
+function measureLayout() {
+  const headerNav = document.querySelector('header > nav')
+  if (headerNav) {
+    const h = Math.round(headerNav.getBoundingClientRect().height)
+    if (h > 0)
+      headerHeight.value = h
+  }
+  if (toolbarRef.value) {
+    const th = Math.round(toolbarRef.value.getBoundingClientRect().height)
+    if (th > 0)
+      toolbarHeight.value = th
+  }
+}
+
 const currentChapter = computed(() => refVocabulary[category.value] || { words: [], groupCount: 0, wordCount: 0, audio: '' })
 const allGroups = computed(() => currentChapter.value.words || [])
 
@@ -93,16 +113,28 @@ const hasVisibleWords = computed(() => {
 })
 
 function scrollToTop() {
+  const mainEl = document.getElementById('main-content')
+  if (mainEl && mainEl.scrollTop > 0)
+    mainEl.scrollTo({ top: 0, behavior: 'smooth' })
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
 function scrollToListTop() {
-  if (listTopRef.value) {
-    const top = listTopRef.value.getBoundingClientRect().top + window.scrollY - 120
-    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
+  if (!listTopRef.value) {
+    scrollToTop()
+    return
+  }
+  const offset = headerHeight.value + toolbarHeight.value + 12
+  const mainEl = document.getElementById('main-content')
+  if (mainEl && mainEl.scrollHeight > mainEl.clientHeight + 5) {
+    const rect = listTopRef.value.getBoundingClientRect()
+    const containerRect = mainEl.getBoundingClientRect()
+    const targetTop = mainEl.scrollTop + (rect.top - containerRect.top) - offset
+    mainEl.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' })
   }
   else {
-    scrollToTop()
+    const targetTop = listTopRef.value.getBoundingClientRect().top + window.scrollY - offset
+    window.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' })
   }
 }
 
@@ -111,7 +143,14 @@ watch(category, (newVal) => {
   currentGroupIndex.value = 0
   isOnlyShowErrors.value = false
   stopWordAndSentenceAudio()
-  scrollToTop()
+  nextTick(() => {
+    measureLayout()
+    scrollToTop()
+  })
+})
+
+watch([isGroupMode, isTrainingModel], () => {
+  nextTick(measureLayout)
 })
 
 watch(isShowSource, (val) => {
@@ -135,14 +174,20 @@ watch(isShowMeaning, (val) => {
 function setGroupIndex(idx) {
   const maxIdx = Math.max(0, allGroups.value.length - 1)
   currentGroupIndex.value = Math.min(Math.max(0, idx), maxIdx)
-  scrollToListTop()
+  nextTick(() => {
+    measureLayout()
+    scrollToListTop()
+  })
 }
 
 function toggleGroupMode(enable) {
   isGroupMode.value = enable
   if (enable && currentGroupIndex.value >= allGroups.value.length)
     currentGroupIndex.value = 0
-  scrollToListTop()
+  nextTick(() => {
+    measureLayout()
+    scrollToListTop()
+  })
 }
 
 function handleKeydown(ev) {
@@ -164,10 +209,27 @@ function handleKeydown(ev) {
 
 onMounted(() => {
   document.addEventListener('keydown', handleKeydown)
+  window.addEventListener('resize', measureLayout)
+  measureLayout()
+  nextTick(measureLayout)
+
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(measureLayout)
+    if (toolbarRef.value)
+      resizeObserver.observe(toolbarRef.value)
+    const headerNav = document.querySelector('header > nav')
+    if (headerNav)
+      resizeObserver.observe(headerNav)
+  }
 })
 
 onUnmounted(() => {
   document.removeEventListener('keydown', handleKeydown)
+  window.removeEventListener('resize', measureLayout)
+  if (resizeObserver) {
+    resizeObserver.disconnect()
+    resizeObserver = null
+  }
   stopWordAndSentenceAudio()
 })
 
@@ -313,63 +375,64 @@ function copyAllError() {
 </script>
 
 <template>
-  <div class="px-2 pt-3 sm:px-4 sm:pt-6 2xl:px-0">
-    <!-- 吸顶快捷工具栏：随时切换章节、平铺/按组、翻组、查看练习进度与回到顶部 -->
-    <div class="sticky top-[60px] z-20 mb-3 border border-gray-200 rounded-lg bg-white/95 px-2.5 py-2 shadow-sm backdrop-blur lg:top-[58px] sm:px-4 sm:py-2.5 dark:border-gray-700 dark:bg-gray-800/95">
-      <div class="flex flex-wrap items-center gap-2">
-        <!-- 章节切换 -->
-        <select
-          v-model="category"
-          aria-label="选择章节"
-          class="min-w-0 flex-1 border border-gray-300 rounded-lg bg-gray-50 px-2.5 py-1.5 text-sm font-medium text-gray-900 sm:max-w-xs dark:border-gray-600 focus:border-blue-500 dark:bg-gray-700 dark:text-white focus:ring-blue-500"
-        >
-          <option v-for="(_, k) in refVocabulary" :key="k" :value="k">
-            {{ k }}
-          </option>
-        </select>
+  <div class="px-2 pt-3 sm:px-4 sm:pt-4 2xl:px-0">
+    <!-- 真正固定在视口顶部的快捷工具栏（不受父级 overflow-hidden 影响） -->
+    <div
+      ref="toolbarRef"
+      :style="{ top: `${headerHeight}px` }"
+      class="fixed left-0 right-0 z-20 border-b border-gray-200 bg-white/95 shadow-sm backdrop-blur dark:border-gray-700 dark:bg-gray-800/95"
+    >
+      <div class="mx-auto max-w-screen-2xl px-2.5 py-2 space-y-1.5 sm:px-4">
+        <!-- 第 1 行：章节选择 + 平铺/按组 + 回到顶部（强制单行，不挤压） -->
+        <div class="flex flex-nowrap items-center gap-1.5 sm:gap-2">
+          <select
+            v-model="category"
+            aria-label="选择章节"
+            class="min-w-0 flex-1 truncate border border-gray-300 rounded-lg bg-gray-50 px-2 py-1.5 text-sm font-medium text-gray-900 sm:max-w-xs sm:px-2.5 dark:border-gray-600 focus:border-blue-500 dark:bg-gray-700 dark:text-white focus:ring-blue-500"
+          >
+            <option v-for="(_, k) in refVocabulary" :key="k" :value="k">
+              {{ k }}
+            </option>
+          </select>
 
-        <!-- 平铺 / 按组 切换 -->
-        <div class="inline-flex flex-shrink-0 overflow-hidden border border-gray-300 rounded-lg text-xs font-medium dark:border-gray-600">
+          <div class="inline-flex flex-shrink-0 overflow-hidden border border-gray-300 rounded-lg text-xs font-medium dark:border-gray-600">
+            <button
+              type="button"
+              class="whitespace-nowrap px-2.5 py-1.5 transition-colors"
+              :class="!isGroupMode ? 'bg-blue-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-100 dark:bg-gray-700 dark:text-gray-200'"
+              @click="toggleGroupMode(false)"
+            >
+              平铺
+            </button>
+            <button
+              type="button"
+              class="whitespace-nowrap border-l border-gray-300 px-2.5 py-1.5 transition-colors dark:border-gray-600"
+              :class="isGroupMode ? 'bg-blue-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-100 dark:bg-gray-700 dark:text-gray-200'"
+              @click="toggleGroupMode(true)"
+            >
+              按组
+            </button>
+          </div>
+
           <button
             type="button"
-            class="px-2.5 py-1.5 transition-colors"
-            :class="!isGroupMode ? 'bg-blue-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-100 dark:bg-gray-700 dark:text-gray-200'"
-            @click="toggleGroupMode(false)"
+            title="回到顶部"
+            class="flex-shrink-0 whitespace-nowrap border border-gray-300 rounded-lg bg-gray-50 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
+            @click="scrollToTop"
           >
-            平铺
-          </button>
-          <button
-            type="button"
-            class="border-l border-gray-300 px-2.5 py-1.5 transition-colors dark:border-gray-600"
-            :class="isGroupMode ? 'bg-blue-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-100 dark:bg-gray-700 dark:text-gray-200'"
-            @click="toggleGroupMode(true)"
-          >
-            按组
+            ↑
           </button>
         </div>
 
-        <!-- 回到顶部 -->
-        <button
-          type="button"
-          title="回到顶部"
-          class="flex-shrink-0 border border-gray-300 rounded-lg bg-gray-50 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
-          @click="scrollToTop"
+        <!-- 第 2 行：按组翻组栏（独立一行，仅按组模式显示） -->
+        <div
+          v-if="isGroupMode"
+          class="flex flex-nowrap items-center gap-1.5 border-t border-gray-100 pt-1.5 dark:border-gray-700"
         >
-          ↑
-        </button>
-      </div>
-
-      <!-- 第二行（按组切换器 & 练习进度 n/m，仅在开启对应模式时显示） -->
-      <div
-        v-if="isGroupMode || isTrainingModel"
-        class="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-2 dark:border-gray-700"
-      >
-        <!-- 按组导航 -->
-        <div v-if="isGroupMode" class="flex items-center gap-1.5">
           <button
             type="button"
             :disabled="currentGroupIndex <= 0"
-            class="border border-gray-300 rounded-md bg-gray-50 px-2 py-1 text-xs font-medium text-gray-700 disabled:cursor-not-allowed hover:bg-gray-200 disabled:opacity-40 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
+            class="flex-shrink-0 whitespace-nowrap border border-gray-300 rounded-md bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-700 disabled:cursor-not-allowed hover:bg-gray-200 disabled:opacity-40 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
             @click="setGroupIndex(currentGroupIndex - 1)"
           >
             上一组
@@ -377,7 +440,7 @@ function copyAllError() {
           <select
             :value="currentGroupIndex"
             aria-label="选择分组"
-            class="border border-gray-300 rounded-md bg-gray-50 px-2 py-1 text-xs font-medium text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+            class="min-w-0 flex-1 truncate border border-gray-300 rounded-md bg-gray-50 px-2 py-1 text-center text-xs font-medium text-gray-900 sm:max-w-xs dark:border-gray-600 dark:bg-gray-700 dark:text-white"
             @change="setGroupIndex(Number($event.target.value))"
           >
             <option v-for="(g, idx) in allGroups" :key="idx" :value="idx">
@@ -387,78 +450,74 @@ function copyAllError() {
           <button
             type="button"
             :disabled="currentGroupIndex >= allGroups.length - 1"
-            class="border border-gray-300 rounded-md bg-gray-50 px-2 py-1 text-xs font-medium text-gray-700 disabled:cursor-not-allowed hover:bg-gray-200 disabled:opacity-40 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
+            class="flex-shrink-0 whitespace-nowrap border border-gray-300 rounded-md bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-700 disabled:cursor-not-allowed hover:bg-gray-200 disabled:opacity-40 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
             @click="setGroupIndex(currentGroupIndex + 1)"
           >
             下一组
           </button>
         </div>
 
-        <!-- 练习进度：同时展示本组与本章 n/m -->
-        <div v-if="isTrainingModel" class="flex flex-wrap items-center gap-1.5 text-xs">
-          <span
-            v-if="isGroupMode"
-            class="rounded-full bg-blue-50 px-2.5 py-0.5 font-semibold text-blue-700 dark:bg-blue-900/40 dark:text-blue-300"
-          >
-            本组 {{ trainingProgress.groupDone }}/{{ trainingProgress.groupTotal }}
-          </span>
-          <span class="rounded-full bg-gray-100 px-2.5 py-0.5 font-semibold text-gray-700 dark:bg-gray-700 dark:text-gray-200">
-            本章 {{ trainingProgress.chapterDone }}/{{ trainingProgress.chapterTotal }}
-          </span>
-          <span
-            v-if="trainingProgress.chapterDone > 0"
-            class="text-gray-500 dark:text-gray-400"
-          >
-            <span class="text-green-600 dark:text-green-400">✓{{ trainingProgress.chapterCorrect }}</span>
-            <span class="ml-1.5 text-red-600 dark:text-red-400">✗{{ trainingProgress.chapterError }}</span>
-          </span>
+        <!-- 第 3 行：练习进度（独立一行，永远清晰可见不被遮挡） -->
+        <div
+          v-if="isTrainingModel"
+          class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-gray-100 pt-1.5 text-xs dark:border-gray-700"
+        >
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span
+              v-if="isGroupMode"
+              class="rounded-full bg-blue-50 px-2 py-0.5 font-semibold text-blue-700 dark:bg-blue-900/40 dark:text-blue-300"
+            >
+              本组 {{ trainingProgress.groupDone }}/{{ trainingProgress.groupTotal }}
+            </span>
+            <span class="rounded-full bg-gray-100 px-2 py-0.5 font-semibold text-gray-700 dark:bg-gray-700 dark:text-gray-200">
+              本章 {{ trainingProgress.chapterDone }}/{{ trainingProgress.chapterTotal }}
+            </span>
+          </div>
+          <div class="flex items-center gap-2 font-medium">
+            <span class="text-green-600 dark:text-green-400">✓ {{ trainingProgress.chapterCorrect }}</span>
+            <span class="text-red-600 dark:text-red-400">✗ {{ trainingProgress.chapterError }}</span>
+          </div>
         </div>
       </div>
     </div>
 
-    <div class="border border-gray-200 rounded-lg bg-white p-3 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-6">
-      <!-- Card header & switches -->
-      <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-        <div>
-          <h3 class="mb-1 text-xl font-bold text-gray-900 dark:text-white">
-            雅思词汇真经
-          </h3>
-          <span class="text-sm font-normal text-gray-500 sm:text-base dark:text-gray-400">涵盖雅思必备核心词，逻辑词群记忆法</span>
-        </div>
+    <!-- 动态占位块：始终与上方固定工具栏保持一致高度，彻底防止正文/音频条被遮挡 -->
+    <div :style="{ height: `${toolbarHeight}px` }" />
 
-        <div class="grid grid-cols-2 gap-x-4 gap-y-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
-          <label class="inline-flex cursor-pointer items-center">
-            <input v-model="isTrainingModel" type="checkbox" class="peer sr-only">
-            <div
-              class="peer relative h-6 w-11 flex-shrink-0 rounded-full bg-gray-200 after:absolute after:start-[2px] after:top-[2px] after:h-5 after:w-5 after:border after:border-gray-300 dark:border-gray-600 after:rounded-full after:bg-white dark:bg-gray-700 peer-checked:bg-blue-600 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white dark:peer-focus:ring-blue-800 rtl:peer-checked:after:-translate-x-full"
-            />
-            <span class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">练习模式</span>
-          </label>
-          <label v-if="isTrainingModel" class="inline-flex cursor-pointer items-center">
-            <input v-model="isShowMeaning" type="checkbox" class="peer sr-only">
-            <div
-              class="peer relative h-6 w-11 flex-shrink-0 rounded-full bg-gray-200 after:absolute after:start-[2px] after:top-[2px] after:h-5 after:w-5 after:border after:border-gray-300 dark:border-gray-600 after:rounded-full after:bg-white dark:bg-gray-700 peer-checked:bg-blue-600 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white dark:peer-focus:ring-blue-800 rtl:peer-checked:after:-translate-x-full"
-            />
-            <span class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">全部词义</span>
-          </label>
-          <label v-if="isTrainingModel" class="inline-flex cursor-pointer items-center">
-            <input v-model="isShowSource" type="checkbox" class="peer sr-only">
-            <div
-              class="peer relative h-6 w-11 flex-shrink-0 rounded-full bg-gray-200 after:absolute after:start-[2px] after:top-[2px] after:h-5 after:w-5 after:border after:border-gray-300 dark:border-gray-600 after:rounded-full after:bg-white dark:bg-gray-700 peer-checked:bg-blue-600 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white dark:peer-focus:ring-blue-800 rtl:peer-checked:after:-translate-x-full"
-            />
-            <span class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">全部原词</span>
-          </label>
-          <label v-if="isTrainingModel" class="inline-flex cursor-pointer items-center">
-            <input v-model="isAutoPlayWordAudio" type="checkbox" class="peer sr-only">
-            <div
-              class="peer relative h-6 w-11 flex-shrink-0 rounded-full bg-gray-200 after:absolute after:start-[2px] after:top-[2px] after:h-5 after:w-5 after:border after:border-gray-300 dark:border-gray-600 after:rounded-full after:bg-white dark:bg-gray-700 peer-checked:bg-blue-600 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white dark:peer-focus:ring-blue-800 rtl:peer-checked:after:-translate-x-full"
-            />
-            <span class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">自动播词</span>
-          </label>
-        </div>
+    <div class="border border-gray-200 rounded-lg bg-white p-3 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-6">
+      <!-- 练习与显示开关 -->
+      <div class="grid grid-cols-2 gap-x-4 gap-y-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
+        <label class="inline-flex cursor-pointer items-center">
+          <input v-model="isTrainingModel" type="checkbox" class="peer sr-only">
+          <div
+            class="peer relative h-6 w-11 flex-shrink-0 rounded-full bg-gray-200 after:absolute after:start-[2px] after:top-[2px] after:h-5 after:w-5 after:border after:border-gray-300 dark:border-gray-600 after:rounded-full after:bg-white dark:bg-gray-700 peer-checked:bg-blue-600 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white dark:peer-focus:ring-blue-800 rtl:peer-checked:after:-translate-x-full"
+          />
+          <span class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">练习模式</span>
+        </label>
+        <label v-if="isTrainingModel" class="inline-flex cursor-pointer items-center">
+          <input v-model="isShowMeaning" type="checkbox" class="peer sr-only">
+          <div
+            class="peer relative h-6 w-11 flex-shrink-0 rounded-full bg-gray-200 after:absolute after:start-[2px] after:top-[2px] after:h-5 after:w-5 after:border after:border-gray-300 dark:border-gray-600 after:rounded-full after:bg-white dark:bg-gray-700 peer-checked:bg-blue-600 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white dark:peer-focus:ring-blue-800 rtl:peer-checked:after:-translate-x-full"
+          />
+          <span class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">全部词义</span>
+        </label>
+        <label v-if="isTrainingModel" class="inline-flex cursor-pointer items-center">
+          <input v-model="isShowSource" type="checkbox" class="peer sr-only">
+          <div
+            class="peer relative h-6 w-11 flex-shrink-0 rounded-full bg-gray-200 after:absolute after:start-[2px] after:top-[2px] after:h-5 after:w-5 after:border after:border-gray-300 dark:border-gray-600 after:rounded-full after:bg-white dark:bg-gray-700 peer-checked:bg-blue-600 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white dark:peer-focus:ring-blue-800 rtl:peer-checked:after:-translate-x-full"
+          />
+          <span class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">全部原词</span>
+        </label>
+        <label v-if="isTrainingModel" class="inline-flex cursor-pointer items-center">
+          <input v-model="isAutoPlayWordAudio" type="checkbox" class="peer sr-only">
+          <div
+            class="peer relative h-6 w-11 flex-shrink-0 rounded-full bg-gray-200 after:absolute after:start-[2px] after:top-[2px] after:h-5 after:w-5 after:border after:border-gray-300 dark:border-gray-600 after:rounded-full after:bg-white dark:bg-gray-700 peer-checked:bg-blue-600 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white dark:peer-focus:ring-blue-800 rtl:peer-checked:after:-translate-x-full"
+          />
+          <span class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">自动播词</span>
+        </label>
       </div>
 
-      <!-- 章节音频条：用 :key="category" 绑定，仅切换章节时重载，修复点击按钮刷新音频的 Bug -->
+      <!-- 章节音频条：用 :key="category" 绑定，仅切换章节时重载 -->
       <div class="mt-4 flex flex-col gap-3 rounded-lg bg-gray-100 p-3 text-sm text-gray-900 sm:mt-5 sm:flex-row sm:items-center sm:justify-between sm:px-4 sm:py-4 dark:bg-gray-700 dark:text-white">
         <div class="flex flex-wrap items-baseline gap-x-2">
           <span class="text-base font-semibold sm:text-lg">{{ category }}</span>
@@ -506,7 +565,7 @@ function copyAllError() {
         </div>
       </div>
 
-      <!-- 手机端卡片列表（< 768px 显示） -->
+      <!-- 手机端卡片列表（小于 768px 显示） -->
       <div v-show="hasVisibleWords" class="mt-4 block space-y-3 md:hidden">
         <template v-for="groupObj of displayedGroups" :key="`m_g_${groupObj.groupIndex}`">
           <div
@@ -674,7 +733,7 @@ function copyAllError() {
         </template>
       </div>
 
-      <!-- 电脑端表格（>= 768px 显示） -->
+      <!-- 电脑端表格（大于等于 768px 显示） -->
       <div v-show="hasVisibleWords" class="mt-4 hidden flex-col md:flex">
         <div
           v-if="isGroupMode"
