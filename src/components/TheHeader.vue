@@ -40,8 +40,8 @@ const showMobileMenu = ref(false)
       <div class="mx-auto max-w-screen-2xl flex items-center justify-between">
         <div class="flex items-center justify-start">
           <router-link to="/" class="mr-4 flex sm:mr-14">
-            <span class="flex self-center whitespace-nowrap text-xl font-semibold sm:text-2xl dark:text-white">My
-              <span class="ml-1 text-red-600">IELTS™</span>
+            <span class="flex self-center whitespace-nowrap text-xl font-semibold sm:text-2xl dark:text-white">zk's
+              <span class="ml-1 text-red-600">IELTS</span>
             </span>
           </router-link>
           <!-- Desktop menu -->
