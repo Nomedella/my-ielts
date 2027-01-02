@@ -48,6 +48,9 @@ const t = computed(() => (lang.value === 'en'
       chapterErrorsShort: 'Errors',
       groupErrorsShort: 'Grp Err',
       toggleErrorsTitle: 'Toggle errors only',
+      clearInputTitle: 'Clear input',
+      clearErrorInputsBtn: 'Clear Error Inputs',
+      errorInputsClearedBtn: 'Inputs Cleared',
       practiceMode: 'Practice',
       allMeanings: 'All Meanings',
       allWords: 'All Words',
@@ -126,6 +129,9 @@ const t = computed(() => (lang.value === 'en'
       chapterErrorsShort: '错词',
       groupErrorsShort: '组错',
       toggleErrorsTitle: '点击切换仅看错词',
+      clearInputTitle: '清空输入',
+      clearErrorInputsBtn: '清空错词输入',
+      errorInputsClearedBtn: '输入已清空',
       practiceMode: '练习模式',
       allMeanings: '全部词义',
       allWords: '全部原词',
@@ -191,6 +197,22 @@ function formatChapterSummary(groupCount, wordCount) {
   return lang.value === 'en'
     ? `(${groupCount} groups, ${wordCount} words)`
     : `（${groupCount} 组 ${wordCount} 个词）`
+}
+
+function formatErrorsBannerText() {
+  if (isGroupMode.value) {
+    return lang.value === 'en'
+      ? `Group ${currentGroupIndex.value + 1} Errors: ${activeErrorCount.value}`
+      : `本组错词 ${activeErrorCount.value} 个`
+  }
+  if (isFavoritesView.value) {
+    return lang.value === 'en'
+      ? `Favorite Errors: ${activeErrorCount.value}`
+      : `收藏本错词 ${activeErrorCount.value} 个`
+  }
+  return lang.value === 'en'
+    ? `Chapter Errors: ${activeErrorCount.value}`
+    : `本章错词 ${activeErrorCount.value} 个`
 }
 
 function formatNoErrorsText() {
@@ -513,7 +535,7 @@ function restoreAllProgress() {
         const record = savedChapter[String(item.id)]
         if (!record)
           continue
-        item.inputValue = record.i || ''
+        item.inputValue = typeof record.i === 'string' ? record.i : ''
         item.spellValue = record.s || ''
         item.spellError = Boolean(record.e)
         // 已拼对的单词恢复后自动展开原词与词义（手机端例句保持折叠胶囊，防止撑爆首屏）
@@ -538,7 +560,7 @@ function saveChapterProgress(chapterName = category.value) {
     for (const item of group) {
       if (item.spellValue) {
         chapterData[String(item.id)] = {
-          i: item.inputValue || item.spellValue,
+          i: typeof item.inputValue === 'string' ? item.inputValue : '',
           s: item.spellValue,
           e: Boolean(item.spellError),
         }
@@ -731,6 +753,13 @@ const hasVisibleWords = computed(() => {
   if (!isTrainingModel.value || !isOnlyShowErrors.value)
     return true
   return displayedGroups.value.some(g => g.words.some(item => item.spellError))
+})
+
+// 当前视图的错词中，是否还有未清空的错误输入文本
+const hasClearableErrorInputs = computed(() => {
+  if (!isTrainingModel.value || !isOnlyShowErrors.value)
+    return false
+  return displayedGroups.value.some(g => g.words.some(item => item.spellError && Boolean(item.inputValue)))
 })
 
 function scrollToTop() {
@@ -979,6 +1008,11 @@ function copyText(item) {
 function judgeItem(item) {
   const spellValue = (item.inputValue || '').toLowerCase().trim()
   if (spellValue.length < 1) {
+    // 仅看错词模式下，空框失焦保留错词状态与红框，避免点击播词等操作导致错词消失
+    if (isOnlyShowErrors.value && item.spellError) {
+      saveChapterProgress(item._chapter || category.value)
+      return
+    }
     item.spellValue = ''
     item.spellError = false
   }
@@ -990,6 +1024,43 @@ function judgeItem(item) {
       revealItemAll(item)
   }
   saveChapterProgress(item._chapter || category.value)
+}
+
+// 单个输入框内嵌 × 清空：清掉输入文字并保持/回到聚焦；仅看错词模式下保留错词标记
+function clearSingleInput(e, item) {
+  item.inputValue = ''
+  if (isOnlyShowErrors.value && item.spellError)
+    saveChapterProgress(item._chapter || category.value)
+  const inputEl = e.currentTarget?.parentElement?.querySelector('input[data-vocab-input]')
+  if (inputEl && document.activeElement !== inputEl)
+    inputEl.focus()
+}
+
+// 批量清空当前视图所有错词的输入内容（保留错词标记与红框，方便逐词重打）
+function clearAllErrorInputs() {
+  const affectedChapters = new Set()
+  for (const groupObj of displayedGroups.value) {
+    for (const item of groupObj.words) {
+      if (item.spellError && item.inputValue) {
+        item.inputValue = ''
+        if (item._chapter)
+          affectedChapters.add(item._chapter)
+      }
+    }
+  }
+  if (affectedChapters.size > 0) {
+    for (const ch of affectedChapters)
+      saveChapterProgress(ch)
+  }
+  // 电脑端自动聚焦第 1 个错词输入框直接开打；手机端不强弹键盘以免遮挡视野
+  nextTick(() => {
+    if (typeof window !== 'undefined' && window.innerWidth >= 768) {
+      const firstInput = Array.from(document.querySelectorAll('input[data-vocab-input]'))
+        .find(el => el.offsetParent !== null)
+      if (firstInput)
+        firstInput.focus({ preventScroll: true })
+    }
+  })
 }
 
 function onInputKeydown(e, item) {
@@ -1028,9 +1099,10 @@ function onInputFocusIn(word) {
 }
 
 function getInputStyleClass(item, isMobile = false) {
+  const pad = item.inputValue ? (isMobile ? 'pl-3 pr-9' : 'pl-3 pr-8') : 'px-3'
   const base = isMobile
-    ? 'w-full rounded-lg border px-3 py-2 text-base'
-    : 'ml-3 inline-block w-44 rounded-lg border px-3 py-2 text-sm lg:w-52'
+    ? `w-full rounded-lg border py-2 text-base ${pad}`
+    : `inline-block w-44 rounded-lg border py-2 text-sm lg:w-52 ${pad}`
 
   const stateCls = {
     error: 'bg-red-50 border-red-500 text-red-900 placeholder-red-700 focus:ring-red-500 focus:border-red-500 dark:bg-gray-700 dark:text-red-400 dark:placeholder-red-500 dark:border-red-500',
@@ -1462,6 +1534,28 @@ function copyAllError() {
         </div>
       </div>
 
+      <!-- 仅看错词专属操作栏：一键清空当前视图所有错词输入，保留错词状态方便重打 -->
+      <div
+        v-if="isTrainingModel && isOnlyShowErrors && hasVisibleWords"
+        class="mt-4 flex flex-wrap items-center justify-between gap-2 border border-red-200/80 rounded-lg bg-red-50/70 px-3 py-2 text-xs sm:px-4 sm:py-2.5 sm:text-sm dark:border-red-900/50 dark:bg-red-950/25"
+      >
+        <span class="font-semibold text-red-700 dark:text-red-300">
+          {{ formatErrorsBannerText() }}
+        </span>
+        <button
+          type="button"
+          :disabled="!hasClearableErrorInputs"
+          class="inline-flex flex-shrink-0 items-center gap-1 whitespace-nowrap border rounded-md px-2.5 py-1 text-xs font-medium transition-colors sm:px-3 sm:py-1.5"
+          :class="hasClearableErrorInputs
+            ? 'border-red-300 bg-white text-red-700 active:bg-red-100 hover:bg-red-100/70 dark:border-red-800 dark:bg-gray-800 dark:text-red-300 dark:hover:bg-red-900/40'
+            : 'cursor-not-allowed border-gray-200 bg-gray-100/70 text-gray-400 dark:border-gray-700 dark:bg-gray-800/60 dark:text-gray-500'"
+          @click="clearAllErrorInputs"
+        >
+          <span>×</span>
+          <span>{{ hasClearableErrorInputs ? t.clearErrorInputsBtn : t.errorInputsClearedBtn }}</span>
+        </button>
+      </div>
+
       <!-- 手机端卡片列表（小于 768px 显示） -->
       <div v-show="hasVisibleWords" class="mt-4 block space-y-3 md:hidden">
         <template v-for="groupObj of displayedGroups" :key="`m_g_${groupObj.groupIndex}`">
@@ -1530,23 +1624,37 @@ function copyAllError() {
               </div>
             </div>
 
-            <!-- 练习模式输入框 -->
+            <!-- 练习模式输入框（右侧内嵌 × 单清按钮） -->
             <div v-if="isTrainingModel" class="mt-3 flex items-center gap-2">
-              <input
-                v-model="item.inputValue"
-                data-vocab-input
-                type="text"
-                autocomplete="off"
-                autocapitalize="none"
-                autocorrect="off"
-                spellcheck="false"
-                enterkeyhint="next"
-                :placeholder="t.inputPlaceholder"
-                :class="getInputStyleClass(item, true)"
-                @focusout="judgeItem(item)"
-                @focusin="onInputFocusIn(item.word[0])"
-                @keydown="onInputKeydown($event, item)"
-              >
+              <div class="relative min-w-0 flex-1">
+                <input
+                  v-model="item.inputValue"
+                  data-vocab-input
+                  type="text"
+                  autocomplete="off"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  spellcheck="false"
+                  enterkeyhint="next"
+                  :placeholder="t.inputPlaceholder"
+                  :class="getInputStyleClass(item, true)"
+                  @focusout="judgeItem(item)"
+                  @focusin="onInputFocusIn(item.word[0])"
+                  @keydown="onInputKeydown($event, item)"
+                >
+                <button
+                  v-if="item.inputValue"
+                  type="button"
+                  tabindex="-1"
+                  :title="t.clearInputTitle"
+                  :aria-label="t.clearInputTitle"
+                  class="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-base leading-none text-gray-400 active:bg-gray-200 hover:bg-gray-200/80 hover:text-gray-600 dark:text-gray-400 dark:active:bg-gray-600 dark:hover:bg-gray-600 dark:hover:text-gray-200"
+                  @mousedown.prevent
+                  @click="clearSingleInput($event, item)"
+                >
+                  ×
+                </button>
+              </div>
               <span
                 v-if="item.spellValue"
                 class="w-6 flex-shrink-0 text-center text-lg font-bold"
@@ -1826,20 +1934,34 @@ function copyAllError() {
                                 :title="isItemFullyRevealed(item) ? t.hideAllTitle : t.showAllTitle"
                                 @click="toggleItemReveal(item)"
                               />
-                              <input
-                                v-model="item.inputValue"
-                                data-vocab-input
-                                autocomplete="off"
-                                autocapitalize="none"
-                                autocorrect="off"
-                                spellcheck="false"
-                                :title="t.inputTitle"
-                                :class="getInputStyleClass(item, false)"
-                                type="text"
-                                @focusout="judgeItem(item)"
-                                @focusin="onInputFocusIn(item.word[0])"
-                                @keydown="onInputKeydown($event, item)"
-                              >
+                              <div class="relative ml-3 inline-flex items-center">
+                                <input
+                                  v-model="item.inputValue"
+                                  data-vocab-input
+                                  autocomplete="off"
+                                  autocapitalize="none"
+                                  autocorrect="off"
+                                  spellcheck="false"
+                                  :title="t.inputTitle"
+                                  :class="getInputStyleClass(item, false)"
+                                  type="text"
+                                  @focusout="judgeItem(item)"
+                                  @focusin="onInputFocusIn(item.word[0])"
+                                  @keydown="onInputKeydown($event, item)"
+                                >
+                                <button
+                                  v-if="item.inputValue"
+                                  type="button"
+                                  tabindex="-1"
+                                  :title="t.clearInputTitle"
+                                  :aria-label="t.clearInputTitle"
+                                  class="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-sm leading-none text-gray-400 hover:bg-gray-200/80 hover:text-gray-600 dark:text-gray-400 dark:hover:bg-gray-600 dark:hover:text-gray-200"
+                                  @mousedown.prevent
+                                  @click="clearSingleInput($event, item)"
+                                >
+                                  ×
+                                </button>
+                              </div>
                               <span
                                 v-if="item.spellValue"
                                 class="ml-2 inline-block w-4 font-bold"
